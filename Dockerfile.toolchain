@@ -7,4 +7,10 @@ RUN apt-get update && apt-get install -y \
     make \
     && rm -rf /var/lib/apt/lists/*
 
+# Build as an unprivileged user, not root. The Makefile also runs the
+# container as the calling user (--user), so the build tree it writes into
+# the mounted checkout belongs to that user.
+RUN useradd --create-home --uid 1000 builder
+USER builder
+
 WORKDIR /workspace

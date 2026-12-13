@@ -63,7 +63,7 @@ void ili9320_Initializtion()
 		;
 	DeviceCode = ili9320_ReadRegister(0x0000);
 	char buf[100];
-	sprintf(buf,"\n\rdevice code %x", DeviceCode); //0x9324
+	snprintf(buf, sizeof buf, "\n\rdevice code %x", DeviceCode); //0x9324
 	puts(buf);
 
 	if (DeviceCode == 0x9325 || DeviceCode == 0x9328)
