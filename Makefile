@@ -6,7 +6,7 @@ PROJECT_NAME = mcujishu
 BUILD_DIR = build
 
 # Docker run command with current directory mounted
-DOCKER_RUN = docker run --rm -v $(CURDIR):/workspace -w /workspace $(DOCKER_IMAGE)
+DOCKER_RUN = docker run --rm --user $$(id -u):$$(id -g) -v $(CURDIR):/workspace -w /workspace $(DOCKER_IMAGE)
 
 .PHONY: all clean flash docker-build configure size
 
