@@ -57,9 +57,7 @@
 
 #include "cJSON.h"
 
-/* define our own boolean type */
-#define true ((cJSON_bool)1)
-#define false ((cJSON_bool)0)
+#include <stdbool.h>
 
 typedef struct {
     const unsigned char *json;
@@ -194,7 +192,7 @@ CJSON_PUBLIC(void) cJSON_InitHooks(cJSON_Hooks* hooks)
     global_hooks.reallocate = NULL;
     if ((global_hooks.allocate == &malloc) && (global_hooks.deallocate == &free))
     {
-        global_hooks.reallocate = realloc;
+        global_hooks.reallocate = &realloc;
     }
 }
 
@@ -355,7 +353,8 @@ CJSON_PUBLIC(double) cJSON_SetNumberHelper(cJSON *object, double number)
         object->valueint = (int)number;
     }
 
-    return object->valuedouble = number;
+    object->valuedouble = number;
+    return number;
 }
 
 typedef struct
@@ -572,50 +571,41 @@ static unsigned parse_hex4(const unsigned char * const input)
     return h;
 }
 
-/* converts a UTF-16 literal to UTF-8
- * A literal can be one or two sequences of the form \uXXXX */
-static unsigned char utf16_literal_to_utf8(const unsigned char * const input_pointer, const unsigned char * const input_end, unsigned char **output_pointer)
+static unsigned char parse_utf16_codepoint(const unsigned char * const input_pointer, const unsigned char * const input_end, unsigned long * const codepoint_out)
 {
-    long unsigned int codepoint = 0;
     unsigned int first_code = 0;
-    const unsigned char *first_sequence = input_pointer;
-    unsigned char utf8_length = 0;
-    unsigned char utf8_position = 0;
-    unsigned char sequence_length = 0;
-    unsigned char first_byte_mark = 0;
 
-    if ((input_end - first_sequence) < 6)
+    if ((input_end - input_pointer) < 6)
     {
         /* input ends unexpectedly */
-        goto fail;
+        return 0;
     }
 
     /* get the first utf16 sequence */
-    first_code = parse_hex4(first_sequence + 2);
+    first_code = parse_hex4(input_pointer + 2);
 
     /* check that the code is valid */
-    if (((first_code >= 0xDC00) && (first_code <= 0xDFFF)))
+    if ((first_code >= 0xDC00) && (first_code <= 0xDFFF))
     {
-        goto fail;
+        return 0;
     }
 
     /* UTF16 surrogate pair */
     if ((first_code >= 0xD800) && (first_code <= 0xDBFF))
     {
-        const unsigned char *second_sequence = first_sequence + 6;
+        const unsigned char *second_sequence = input_pointer + 6;
         unsigned int second_code = 0;
-        sequence_length = 12; /* \uXXXX\uXXXX */
 
         if ((input_end - second_sequence) < 6)
         {
             /* input ends unexpectedly */
-            goto fail;
+            return 0;
         }
 
         if ((second_sequence[0] != '\\') || (second_sequence[1] != 'u'))
         {
             /* missing second half of the surrogate pair */
-            goto fail;
+            return 0;
         }
 
         /* get the second utf16 sequence */
@@ -624,18 +614,22 @@ static unsigned char utf16_literal_to_utf8(const unsigned char * const input_poi
         if ((second_code < 0xDC00) || (second_code > 0xDFFF))
         {
             /* invalid second half of the surrogate pair */
-            goto fail;
+            return 0;
         }
 
-
         /* calculate the unicode codepoint from the surrogate pair */
-        codepoint = 0x10000 + (((first_code & 0x3FF) << 10) | (second_code & 0x3FF));
+        *codepoint_out = 0x10000UL + (((first_code & 0x3FFUL) << 10) | (second_code & 0x3FFUL));
+        return 12; /* \uXXXX\uXXXX */
     }
-    else
-    {
-        sequence_length = 6; /* \uXXXX */
-        codepoint = first_code;
-    }
+
+    *codepoint_out = first_code;
+    return 6; /* \uXXXX */
+}
+
+static cJSON_bool encode_codepoint_to_utf8(unsigned long codepoint, unsigned char ** const output_pointer)
+{
+    unsigned char utf8_length = 0;
+    unsigned char first_byte_mark = 0;
 
     /* encode as UTF-8
      * takes at maximum 4 bytes to encode:
@@ -659,18 +653,18 @@ static unsigned char utf16_literal_to_utf8(const unsigned char * const input_poi
     }
     else if (codepoint <= 0x10FFFF)
     {
-        /* four bytes, encoding 1110xxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+        /* four bytes, encoding 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
         utf8_length = 4;
         first_byte_mark = 0xF0; /* 11110000 */
     }
     else
     {
         /* invalid unicode codepoint */
-        goto fail;
+        return false;
     }
 
     /* encode as utf8 */
-    for (utf8_position = (unsigned char)(utf8_length - 1); utf8_position > 0; utf8_position--)
+    for (unsigned char utf8_position = (unsigned char)(utf8_length - 1); utf8_position > 0; utf8_position--)
     {
         /* 10xxxxxx */
         (*output_pointer)[utf8_position] = (unsigned char)((codepoint | 0x80) & 0xBF);
@@ -687,20 +681,107 @@ static unsigned char utf16_literal_to_utf8(const unsigned char * const input_poi
     }
 
     *output_pointer += utf8_length;
+    return true;
+}
+
+/* converts a UTF-16 literal to UTF-8
+ * A literal can be one or two sequences of the form \uXXXX */
+static unsigned char utf16_literal_to_utf8(const unsigned char * const input_pointer, const unsigned char * const input_end, unsigned char **output_pointer)
+{
+    unsigned long codepoint = 0;
+    unsigned char sequence_length = parse_utf16_codepoint(input_pointer, input_end, &codepoint);
+
+    if (sequence_length == 0)
+    {
+        return 0;
+    }
+
+    if (!encode_codepoint_to_utf8(codepoint, output_pointer))
+    {
+        return 0;
+    }
 
     return sequence_length;
+}
 
-fail:
-    return 0;
+static const unsigned char *find_string_end(const parse_buffer * const input_buffer, size_t * const skipped_bytes_out)
+{
+    const unsigned char *input_end = buffer_at_offset(input_buffer) + 1;
+    size_t skipped_bytes = 0;
+
+    while (((size_t)(input_end - input_buffer->content) < input_buffer->length) && (*input_end != '\"'))
+    {
+        /* is escape sequence */
+        if (input_end[0] == '\\')
+        {
+            if ((size_t)(input_end + 1 - input_buffer->content) >= input_buffer->length)
+            {
+                /* prevent buffer overflow when last input character is a backslash */
+                return NULL;
+            }
+            skipped_bytes++;
+            input_end++;
+        }
+        input_end++;
+    }
+
+    if (((size_t)(input_end - input_buffer->content) >= input_buffer->length) || (*input_end != '\"'))
+    {
+        return NULL; /* string ended unexpectedly */
+    }
+
+    *skipped_bytes_out = skipped_bytes;
+    return input_end;
+}
+
+static unsigned char parse_escape_sequence(const unsigned char * const input_pointer, const unsigned char * const input_end, unsigned char ** const output_pointer)
+{
+    if ((input_end - input_pointer) < 1)
+    {
+        return 0;
+    }
+
+    switch (input_pointer[1])
+    {
+        case 'b':
+            *(*output_pointer)++ = '\b';
+            return 2;
+        case 'f':
+            *(*output_pointer)++ = '\f';
+            return 2;
+        case 'n':
+            *(*output_pointer)++ = '\n';
+            return 2;
+        case 'r':
+            *(*output_pointer)++ = '\r';
+            return 2;
+        case 't':
+            *(*output_pointer)++ = '\t';
+            return 2;
+        case '\"':
+        case '\\':
+        case '/':
+            *(*output_pointer)++ = input_pointer[1];
+            return 2;
+
+        /* UTF-16 literal */
+        case 'u':
+            return utf16_literal_to_utf8(input_pointer, input_end, output_pointer);
+
+        default:
+            return 0;
+    }
 }
 
 /* Parse the input text into an unescaped cinput, and populate item. */
 static cJSON_bool parse_string(cJSON * const item, parse_buffer * const input_buffer)
 {
     const unsigned char *input_pointer = buffer_at_offset(input_buffer) + 1;
-    const unsigned char *input_end = buffer_at_offset(input_buffer) + 1;
+    const unsigned char *input_end = NULL;
     unsigned char *output_pointer = NULL;
     unsigned char *output = NULL;
+    size_t skipped_bytes = 0;
+    size_t allocation_length = 0;
 
     /* not a string */
     if (buffer_at_offset(input_buffer)[0] != '\"')
@@ -708,37 +789,18 @@ static cJSON_bool parse_string(cJSON * const item, parse_buffer * const input_bu
         goto fail;
     }
 
+    input_end = find_string_end(input_buffer, &skipped_bytes);
+    if (input_end == NULL)
     {
-        /* calculate approximate size of the output (overestimate) */
-        size_t allocation_length = 0;
-        size_t skipped_bytes = 0;
-        while (((size_t)(input_end - input_buffer->content) < input_buffer->length) && (*input_end != '\"'))
-        {
-            /* is escape sequence */
-            if (input_end[0] == '\\')
-            {
-                if ((size_t)(input_end + 1 - input_buffer->content) >= input_buffer->length)
-                {
-                    /* prevent buffer overflow when last input character is a backslash */
-                    goto fail;
-                }
-                skipped_bytes++;
-                input_end++;
-            }
-            input_end++;
-        }
-        if (((size_t)(input_end - input_buffer->content) >= input_buffer->length) || (*input_end != '\"'))
-        {
-            goto fail; /* string ended unexpectedly */
-        }
+        goto fail;
+    }
 
-        /* This is at most how much we need for the output */
-        allocation_length = (size_t) (input_end - buffer_at_offset(input_buffer)) - skipped_bytes;
-        output = (unsigned char*)input_buffer->hooks.allocate(allocation_length + sizeof(""));
-        if (output == NULL)
-        {
-            goto fail; /* allocation failure */
-        }
+    /* This is at most how much we need for the output */
+    allocation_length = (size_t)(input_end - buffer_at_offset(input_buffer)) - skipped_bytes;
+    output = (unsigned char*)input_buffer->hooks.allocate(allocation_length + sizeof(""));
+    if (output == NULL)
+    {
+        goto fail; /* allocation failure */
     }
 
     output_pointer = output;
@@ -752,47 +814,10 @@ static cJSON_bool parse_string(cJSON * const item, parse_buffer * const input_bu
         /* escape sequence */
         else
         {
-            unsigned char sequence_length = 2;
-            if ((input_end - input_pointer) < 1)
+            unsigned char sequence_length = parse_escape_sequence(input_pointer, input_end, &output_pointer);
+            if (sequence_length == 0)
             {
                 goto fail;
-            }
-
-            switch (input_pointer[1])
-            {
-                case 'b':
-                    *output_pointer++ = '\b';
-                    break;
-                case 'f':
-                    *output_pointer++ = '\f';
-                    break;
-                case 'n':
-                    *output_pointer++ = '\n';
-                    break;
-                case 'r':
-                    *output_pointer++ = '\r';
-                    break;
-                case 't':
-                    *output_pointer++ = '\t';
-                    break;
-                case '\"':
-                case '\\':
-                case '/':
-                    *output_pointer++ = input_pointer[1];
-                    break;
-
-                /* UTF-16 literal */
-                case 'u':
-                    sequence_length = utf16_literal_to_utf8(input_pointer, input_end, &output_pointer);
-                    if (sequence_length == 0)
-                    {
-                        /* failed to convert UTF16-literal to UTF-8 */
-                        goto fail;
-                    }
-                    break;
-
-                default:
-                    goto fail;
             }
             input_pointer += sequence_length;
         }
@@ -804,7 +829,7 @@ static cJSON_bool parse_string(cJSON * const item, parse_buffer * const input_bu
     item->type = cJSON_String;
     item->valuestring = (char*)output;
 
-    input_buffer->offset = (size_t) (input_end - input_buffer->content);
+    input_buffer->offset = (size_t)(input_end - input_buffer->content);
     input_buffer->offset++;
 
     return true;
@@ -1339,6 +1364,47 @@ static cJSON_bool print_value(const cJSON * const item, printbuffer * const outp
     }
 }
 
+static cJSON *append_parsed_item(cJSON ** const head, cJSON * const current_item, const internal_hooks * const hooks)
+{
+    cJSON *new_item = cJSON_New_Item(hooks);
+    if (new_item == NULL)
+    {
+        return NULL;
+    }
+
+    if (*head == NULL)
+    {
+        *head = new_item;
+    }
+    else
+    {
+        current_item->next = new_item;
+        new_item->prev = current_item;
+    }
+
+    return new_item;
+}
+
+static cJSON_bool parse_array_element(cJSON ** const head, cJSON ** const current_item, parse_buffer * const input_buffer)
+{
+    cJSON *new_item = append_parsed_item(head, *current_item, &(input_buffer->hooks));
+    if (new_item == NULL)
+    {
+        return false;
+    }
+    *current_item = new_item;
+
+    /* parse next value */
+    input_buffer->offset++;
+    buffer_skip_whitespace(input_buffer);
+    if (!parse_value(new_item, input_buffer))
+    {
+        return false;
+    }
+    buffer_skip_whitespace(input_buffer);
+    return true;
+}
+
 /* Build an array from input text. */
 static cJSON_bool parse_array(cJSON * const item, parse_buffer * const input_buffer)
 {
@@ -1377,35 +1443,10 @@ static cJSON_bool parse_array(cJSON * const item, parse_buffer * const input_buf
     /* loop through the comma separated array elements */
     do
     {
-        /* allocate next item */
-        cJSON *new_item = cJSON_New_Item(&(input_buffer->hooks));
-        if (new_item == NULL)
+        if (!parse_array_element(&head, &current_item, input_buffer))
         {
-            goto fail; /* allocation failure */
+            goto fail;
         }
-
-        /* attach next item to list */
-        if (head == NULL)
-        {
-            /* start the linked list */
-            current_item = head = new_item;
-        }
-        else
-        {
-            /* add to the end and advance */
-            current_item->next = new_item;
-            new_item->prev = current_item;
-            current_item = new_item;
-        }
-
-        /* parse next value */
-        input_buffer->offset++;
-        buffer_skip_whitespace(input_buffer);
-        if (!parse_value(current_item, input_buffer))
-        {
-            goto fail; /* failed to parse value */
-        }
-        buffer_skip_whitespace(input_buffer);
     }
     while (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == ','));
 
@@ -1495,6 +1536,44 @@ static cJSON_bool print_array(const cJSON * const item, printbuffer * const outp
     return true;
 }
 
+static cJSON_bool parse_object_member(cJSON ** const head, cJSON ** const current_item, parse_buffer * const input_buffer)
+{
+    cJSON *new_item = append_parsed_item(head, *current_item, &(input_buffer->hooks));
+    if (new_item == NULL)
+    {
+        return false;
+    }
+    *current_item = new_item;
+
+    /* parse the name of the child */
+    input_buffer->offset++;
+    buffer_skip_whitespace(input_buffer);
+    if (!parse_string(new_item, input_buffer))
+    {
+        return false;
+    }
+    buffer_skip_whitespace(input_buffer);
+
+    /* swap valuestring and string, because we parsed the name */
+    new_item->string = new_item->valuestring;
+    new_item->valuestring = NULL;
+
+    if (cannot_access_at_index(input_buffer, 0) || (buffer_at_offset(input_buffer)[0] != ':'))
+    {
+        return false;
+    }
+
+    /* parse the value */
+    input_buffer->offset++;
+    buffer_skip_whitespace(input_buffer);
+    if (!parse_value(new_item, input_buffer))
+    {
+        return false;
+    }
+    buffer_skip_whitespace(input_buffer);
+    return true;
+}
+
 /* Build an object from the text. */
 static cJSON_bool parse_object(cJSON * const item, parse_buffer * const input_buffer)
 {
@@ -1528,56 +1607,13 @@ static cJSON_bool parse_object(cJSON * const item, parse_buffer * const input_bu
 
     /* step back to character in front of the first element */
     input_buffer->offset--;
-    /* loop through the comma separated array elements */
+    /* loop through the comma separated object members */
     do
     {
-        /* allocate next item */
-        cJSON *new_item = cJSON_New_Item(&(input_buffer->hooks));
-        if (new_item == NULL)
+        if (!parse_object_member(&head, &current_item, input_buffer))
         {
-            goto fail; /* allocation failure */
+            goto fail;
         }
-
-        /* attach next item to list */
-        if (head == NULL)
-        {
-            /* start the linked list */
-            current_item = head = new_item;
-        }
-        else
-        {
-            /* add to the end and advance */
-            current_item->next = new_item;
-            new_item->prev = current_item;
-            current_item = new_item;
-        }
-
-        /* parse the name of the child */
-        input_buffer->offset++;
-        buffer_skip_whitespace(input_buffer);
-        if (!parse_string(current_item, input_buffer))
-        {
-            goto fail; /* faile to parse name */
-        }
-        buffer_skip_whitespace(input_buffer);
-
-        /* swap valuestring and string, because we parsed the name */
-        current_item->string = current_item->valuestring;
-        current_item->valuestring = NULL;
-
-        if (cannot_access_at_index(input_buffer, 0) || (buffer_at_offset(input_buffer)[0] != ':'))
-        {
-            goto fail; /* invalid object */
-        }
-
-        /* parse the value */
-        input_buffer->offset++;
-        buffer_skip_whitespace(input_buffer);
-        if (!parse_value(current_item, input_buffer))
-        {
-            goto fail; /* failed to parse value */
-        }
-        buffer_skip_whitespace(input_buffer);
     }
     while (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == ','));
 
@@ -1604,12 +1640,80 @@ fail:
     return false;
 }
 
+static cJSON_bool print_object_entry(const cJSON * const current_item, printbuffer * const output_buffer)
+{
+    unsigned char *output_pointer = NULL;
+    size_t length = 0;
+
+    if (output_buffer->format)
+    {
+        output_pointer = ensure(output_buffer, output_buffer->depth);
+        if (output_pointer == NULL)
+        {
+            return false;
+        }
+        for (size_t i = 0; i < output_buffer->depth; i++)
+        {
+            *output_pointer++ = '\t';
+        }
+        output_buffer->offset += output_buffer->depth;
+    }
+
+    /* print key */
+    if (!print_string_ptr((const unsigned char*)current_item->string, output_buffer))
+    {
+        return false;
+    }
+    update_offset(output_buffer);
+
+    length = (size_t)(output_buffer->format ? 2 : 1);
+    output_pointer = ensure(output_buffer, length);
+    if (output_pointer == NULL)
+    {
+        return false;
+    }
+    *output_pointer++ = ':';
+    if (output_buffer->format)
+    {
+        *output_pointer++ = '\t';
+    }
+    output_buffer->offset += length;
+
+    /* print value */
+    if (!print_value(current_item, output_buffer))
+    {
+        return false;
+    }
+    update_offset(output_buffer);
+
+    /* print comma if not last */
+    length = (size_t)(output_buffer->format ? 1 : 0) + (size_t)(current_item->next ? 1 : 0);
+    output_pointer = ensure(output_buffer, length + 1);
+    if (output_pointer == NULL)
+    {
+        return false;
+    }
+    if (current_item->next)
+    {
+        *output_pointer++ = ',';
+    }
+
+    if (output_buffer->format)
+    {
+        *output_pointer++ = '\n';
+    }
+    *output_pointer = '\0';
+    output_buffer->offset += length;
+
+    return true;
+}
+
 /* Render an object to text. */
 static cJSON_bool print_object(const cJSON * const item, printbuffer * const output_buffer)
 {
     unsigned char *output_pointer = NULL;
     size_t length = 0;
-    cJSON *current_item = item->child;
+    const cJSON *current_item = item->child;
 
     if (output_buffer == NULL)
     {
@@ -1617,7 +1721,7 @@ static cJSON_bool print_object(const cJSON * const item, printbuffer * const out
     }
 
     /* Compose the output: */
-    length = (size_t) (output_buffer->format ? 2 : 1); /* fmt: {\n */
+    length = (size_t)(output_buffer->format ? 2 : 1); /* fmt: {\n */
     output_pointer = ensure(output_buffer, length + 1);
     if (output_pointer == NULL)
     {
@@ -1632,69 +1736,12 @@ static cJSON_bool print_object(const cJSON * const item, printbuffer * const out
     }
     output_buffer->offset += length;
 
-    while (current_item)
+    while (current_item != NULL)
     {
-        if (output_buffer->format)
-        {
-            size_t i;
-            output_pointer = ensure(output_buffer, output_buffer->depth);
-            if (output_pointer == NULL)
-            {
-                return false;
-            }
-            for (i = 0; i < output_buffer->depth; i++)
-            {
-                *output_pointer++ = '\t';
-            }
-            output_buffer->offset += output_buffer->depth;
-        }
-
-        /* print key */
-        if (!print_string_ptr((unsigned char*)current_item->string, output_buffer))
+        if (!print_object_entry(current_item, output_buffer))
         {
             return false;
         }
-        update_offset(output_buffer);
-
-        length = (size_t) (output_buffer->format ? 2 : 1);
-        output_pointer = ensure(output_buffer, length);
-        if (output_pointer == NULL)
-        {
-            return false;
-        }
-        *output_pointer++ = ':';
-        if (output_buffer->format)
-        {
-            *output_pointer++ = '\t';
-        }
-        output_buffer->offset += length;
-
-        /* print value */
-        if (!print_value(current_item, output_buffer))
-        {
-            return false;
-        }
-        update_offset(output_buffer);
-
-        /* print comma if not last */
-        length = ((size_t)(output_buffer->format ? 1 : 0) + (size_t)(current_item->next ? 1 : 0));
-        output_pointer = ensure(output_buffer, length + 1);
-        if (output_pointer == NULL)
-        {
-            return false;
-        }
-        if (current_item->next)
-        {
-            *output_pointer++ = ',';
-        }
-
-        if (output_buffer->format)
-        {
-            *output_pointer++ = '\n';
-        }
-        *output_pointer = '\0';
-        output_buffer->offset += length;
-
         current_item = current_item->next;
     }
 
@@ -1737,7 +1784,10 @@ CJSON_PUBLIC(int) cJSON_GetArraySize(const cJSON *array)
         child = child->next;
     }
 
-    /* FIXME: Can overflow here. Cannot be fixed without breaking the API */
+    if (size > (size_t)INT_MAX)
+    {
+        return INT_MAX;
+    }
 
     return (int)size;
 }
@@ -1839,7 +1889,8 @@ static cJSON *create_reference(const cJSON *item, const internal_hooks * const h
     memcpy(reference, item, sizeof(cJSON));
     reference->string = NULL;
     reference->type |= cJSON_IsReference;
-    reference->next = reference->prev = NULL;
+    reference->next = NULL;
+    reference->prev = NULL;
     return reference;
 }
 
@@ -2628,6 +2679,54 @@ fail:
     return NULL;
 }
 
+static void skip_oneline_comment(char ** const input)
+{
+    *input += 2;
+    while (**input != '\0')
+    {
+        if (**input == '\n')
+        {
+            return;
+        }
+        (*input)++;
+    }
+}
+
+static void skip_multiline_comment(char ** const input)
+{
+    *input += 2;
+    while (**input != '\0')
+    {
+        if ((**input == '*') && ((*input)[1] == '/'))
+        {
+            *input += 2;
+            return;
+        }
+        (*input)++;
+    }
+}
+
+static void minify_string(char ** const input, unsigned char ** const into)
+{
+    *(*into)++ = (unsigned char)*(*input)++;
+    while ((**input != '\0') && (**input != '\"'))
+    {
+        if (**input == '\\')
+        {
+            *(*into)++ = (unsigned char)*(*input)++;
+            if (**input == '\0')
+            {
+                return;
+            }
+        }
+        *(*into)++ = (unsigned char)*(*input)++;
+    }
+    if (**input == '\"')
+    {
+        *(*into)++ = (unsigned char)*(*input)++;
+    }
+}
+
 CJSON_PUBLIC(void) cJSON_Minify(char *json)
 {
     unsigned char *into = (unsigned char*)json;
@@ -2637,55 +2736,23 @@ CJSON_PUBLIC(void) cJSON_Minify(char *json)
         return;
     }
 
-    while (*json)
+    while (*json != '\0')
     {
-        if (*json == ' ')
-        {
-            json++;
-        }
-        else if (*json == '\t')
-        {
-            /* Whitespace characters. */
-            json++;
-        }
-        else if (*json == '\r')
-        {
-            json++;
-        }
-        else if (*json=='\n')
+        if ((*json == ' ') || (*json == '\t') || (*json == '\r') || (*json == '\n'))
         {
             json++;
         }
         else if ((*json == '/') && (json[1] == '/'))
         {
-            /* double-slash comments, to end of line. */
-            while (*json && (*json != '\n'))
-            {
-                json++;
-            }
+            skip_oneline_comment(&json);
         }
         else if ((*json == '/') && (json[1] == '*'))
         {
-            /* multiline comments. */
-            while (*json && !((*json == '*') && (json[1] == '/')))
-            {
-                json++;
-            }
-            json += 2;
+            skip_multiline_comment(&json);
         }
         else if (*json == '\"')
         {
-            /* string literals, which are \" sensitive. */
-            *into++ = (unsigned char)*json++;
-            while (*json && (*json != '\"'))
-            {
-                if (*json == '\\')
-                {
-                    *into++ = (unsigned char)*json++;
-                }
-                *into++ = (unsigned char)*json++;
-            }
-            *into++ = (unsigned char)*json++;
+            minify_string(&json, &into);
         }
         else
         {
@@ -2798,6 +2865,46 @@ CJSON_PUBLIC(cJSON_bool) cJSON_IsRaw(const cJSON * const item)
     return (item->type & 0xFF) == cJSON_Raw;
 }
 
+static cJSON_bool compare_arrays(const cJSON * const a, const cJSON * const b, const cJSON_bool case_sensitive)
+{
+    const cJSON *a_element = a->child;
+    const cJSON *b_element = b->child;
+
+    while ((a_element != NULL) && (b_element != NULL))
+    {
+        if (!cJSON_Compare(a_element, b_element, case_sensitive))
+        {
+            return false;
+        }
+
+        a_element = a_element->next;
+        b_element = b_element->next;
+    }
+
+    /* one of the arrays is longer than the other */
+    return a_element == b_element;
+}
+
+static cJSON_bool object_is_subset(const cJSON * const subset, const cJSON * const superset, const cJSON_bool case_sensitive)
+{
+    const cJSON *element = NULL;
+    cJSON_ArrayForEach(element, subset)
+    {
+        const cJSON *other = get_object_item(superset, element->string, case_sensitive);
+        if (other == NULL)
+        {
+            return false;
+        }
+
+        if (!cJSON_Compare(element, other, case_sensitive))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 CJSON_PUBLIC(cJSON_bool) cJSON_Compare(const cJSON * const a, const cJSON * const b, const cJSON_bool case_sensitive)
 {
     if ((a == NULL) || (b == NULL) || ((a->type & 0xFF) != (b->type & 0xFF)) || cJSON_IsInvalid(a))
@@ -2837,11 +2944,7 @@ CJSON_PUBLIC(cJSON_bool) cJSON_Compare(const cJSON * const a, const cJSON * cons
             return true;
 
         case cJSON_Number:
-            if (a->valuedouble == b->valuedouble)
-            {
-                return true;
-            }
-            return false;
+            return a->valuedouble == b->valuedouble;
 
         case cJSON_String:
         case cJSON_Raw:
@@ -2849,74 +2952,13 @@ CJSON_PUBLIC(cJSON_bool) cJSON_Compare(const cJSON * const a, const cJSON * cons
             {
                 return false;
             }
-            if (strcmp(a->valuestring, b->valuestring) == 0)
-            {
-                return true;
-            }
-
-            return false;
+            return strcmp(a->valuestring, b->valuestring) == 0;
 
         case cJSON_Array:
-        {
-            cJSON *a_element = a->child;
-            cJSON *b_element = b->child;
-
-            for (; (a_element != NULL) && (b_element != NULL);)
-            {
-                if (!cJSON_Compare(a_element, b_element, case_sensitive))
-                {
-                    return false;
-                }
-
-                a_element = a_element->next;
-                b_element = b_element->next;
-            }
-
-            /* one of the arrays is longer than the other */
-            if (a_element != b_element) {
-                return false;
-            }
-
-            return true;
-        }
+            return compare_arrays(a, b, case_sensitive);
 
         case cJSON_Object:
-        {
-            cJSON *a_element = NULL;
-            cJSON *b_element = NULL;
-            cJSON_ArrayForEach(a_element, a)
-            {
-                /* TODO This has O(n^2) runtime, which is horrible! */
-                b_element = get_object_item(b, a_element->string, case_sensitive);
-                if (b_element == NULL)
-                {
-                    return false;
-                }
-
-                if (!cJSON_Compare(a_element, b_element, case_sensitive))
-                {
-                    return false;
-                }
-            }
-
-            /* doing this twice, once on a and b to prevent true comparison if a subset of b
-             * TODO: Do this the proper way, this is just a fix for now */
-            cJSON_ArrayForEach(b_element, b)
-            {
-                a_element = get_object_item(a, b_element->string, case_sensitive);
-                if (a_element == NULL)
-                {
-                    return false;
-                }
-
-                if (!cJSON_Compare(b_element, a_element, case_sensitive))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
+            return object_is_subset(a, b, case_sensitive) && object_is_subset(b, a, case_sensitive);
 
         default:
             return false;
