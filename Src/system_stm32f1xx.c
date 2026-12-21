@@ -102,14 +102,9 @@
                                                 This value can be provided and adapted by the user application. */
 #endif /* HSI_VALUE */
 
-/*!< Uncomment the following line if you need to use external SRAM  */ 
-#if defined(STM32F100xE) || defined(STM32F101xE) || defined(STM32F101xG) || defined(STM32F103xE) || defined(STM32F103xG)
-/* #define DATA_IN_ExtSRAM */
-#endif /* STM32F100xE || STM32F101xE || STM32F101xG || STM32F103xE || STM32F103xG */
+/*!< Define DATA_IN_ExtSRAM (for STM32F10x high-density/XL devices) to use external SRAM. */
 
-/*!< Uncomment the following line if you need to relocate your vector Table in
-     Internal SRAM. */ 
-/* #define VECT_TAB_SRAM */
+/*!< Define VECT_TAB_SRAM to relocate the vector table to internal SRAM. */
 #define VECT_TAB_OFFSET  0x00000000U /*!< Vector Table base offset field. 
                                   This value must be a multiple of 0x200. */
 
@@ -387,7 +382,7 @@ void SystemCoreClockUpdate (void)
   * @param  None
   * @retval None
   */ 
-void SystemInit_ExtMemCtl(void) 
+static void SystemInit_ExtMemCtl(void) 
 {
   __IO uint32_t tmpreg;
   /*!< FSMC Bank1 NOR/SRAM3 is used for the STM3210E-EVAL, if another Bank is 

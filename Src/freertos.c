@@ -169,9 +169,6 @@ void StartBlinkTask(void const * argument)
 {
 	(void) argument;
 
-	//enable blacklight
-	//	puts("starting idle task.");
-	//	HAL_UART_Transmit(&huart1, (uint8_t*) "heoo", len,10);
 	uint8_t DeviceCode=0x001;
 
 	putchar('\n');
@@ -179,7 +176,6 @@ void StartBlinkTask(void const * argument)
 	printf("def code %u", DeviceCode);
 
 	ili9320_BackLight(1);
-	//HAL_GPIO_WritePin(BL_EN_GPIO_Port, BL_EN_Pin, GPIO_PIN_SET);
 	Lcd_Configuration();
 	ili9320_Initializtion();
 	ili9320_Test();
@@ -190,20 +186,12 @@ void StartBlinkTask(void const * argument)
 	ili9320_DrawPicture(1,1,2,2,(uint16_t[]){20,30,40,50});
 	for (;;)
 	{
-		static uint16_t color=0;
-		//printf("how much is possible to transmit over the usart?");
-		//putchar('.');
-		//char * my_string =  "hello";
-		//uint32_t timeout = 1;
-		//HAL_UART_Transmit(&huart1, (uint8_t *)my_string, (uint16_t) strlen(my_string),timeout );
-		//osDelay(200);
+		static uint16_t line_color=0;
 		updateLed();
-		//ili9320_SetPoint(color%320, (color/320)%240, color);
-		ili9320_VLine( x0, y0, 100 , ili9320_BGR2RGB(color));
-		//ili9320_Clear(color);
+		ili9320_VLine( x0, y0, 100 , ili9320_BGR2RGB(line_color));
 
 		osThreadYield();
-		color++;
+		line_color++;
 	}
 }
 

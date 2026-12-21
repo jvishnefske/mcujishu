@@ -1,4 +1,3 @@
-//#include "stm32f10x_conf.h"
 #include "main.h"
 #include "gpio.h"
 typedef uint8_t u8;
