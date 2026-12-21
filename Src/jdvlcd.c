@@ -133,7 +133,6 @@ void test_scan()
 		lcd_write16(i, 0);
 
 		lcd_write16(color, 1);
-		// lcd_write16(i,(scan_state>1)&1);
 
 	}
 
