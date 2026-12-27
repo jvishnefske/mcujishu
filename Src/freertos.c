@@ -52,6 +52,7 @@
 #include "cmsis_os.h"
 
 /* USER CODE BEGIN Includes */     
+#include <stdio.h>
 #include "iwdg.h"
 #include "gpio.h"
 #include "usart.h"

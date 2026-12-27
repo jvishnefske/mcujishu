@@ -10,7 +10,7 @@ void lcd_write16(uint16_t data, uint8_t is_data)
 	//assume lcd_rs is command data select
 	HAL_GPIO_WritePin(lcd_rs_GPIO_Port, lcd_rs_Pin, is_data);
 	//enable chip select, active low
-	HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_SET);
+	HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_RESET);
 	// wr low
 	HAL_GPIO_WritePin(lcd_wr_GPIO_Port, lcd_wr_Pin, GPIO_PIN_RESET);
 	// write 16 bits to gpio
@@ -36,7 +36,8 @@ void lcd_write16(uint16_t data, uint8_t is_data)
 	HAL_GPIO_WritePin(lcd15_GPIO_Port, lcd15_Pin, (data >> 15) & 1);
 	//bring wr high to transmit data
 	HAL_GPIO_WritePin(lcd_wr_GPIO_Port, lcd_wr_Pin, GPIO_PIN_SET);
-
+	// release chip select
+	HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_SET);
 }
 void LCD_CtrlWrite_ILI9320(uint32_t arg1, uint32_t arg2)
 {

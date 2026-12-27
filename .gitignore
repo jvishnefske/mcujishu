@@ -50,3 +50,7 @@ modules.order
 Module.symvers
 Mkfile.old
 dkms.conf
+
+# Host-side tests and coverage
+build-tests/
+coverage.xml

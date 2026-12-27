@@ -145,8 +145,9 @@ int puts(const char * s){
 }
 
 int putchar(int c){
-	HAL_UART_Transmit(&huart1, (uint8_t*) c, 1,10);
-	return 1;
+	uint8_t ch = (uint8_t) c;
+	HAL_UART_Transmit(&huart1, &ch, 1,10);
+	return ch;
 }
 /* USER CODE END 1 */
 

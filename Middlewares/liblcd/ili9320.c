@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 #include "ili9320.h"
 #include "ili9320_font.h"
 #if 0
