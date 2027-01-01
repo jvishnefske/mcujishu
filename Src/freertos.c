@@ -52,6 +52,7 @@
 #include "cmsis_os.h"
 
 /* USER CODE BEGIN Includes */     
+#include <stdio.h>
 #include "iwdg.h"
 #include "gpio.h"
 #include "usart.h"
@@ -115,6 +116,8 @@ void MX_FREERTOS_Init(void) {
 /* StartDefaultTask function */
 void StartDefaultTask(void const * argument)
 {
+  (void) argument;
+
   /* init code for USB_DEVICE */
   MX_USB_DEVICE_Init();
 
@@ -149,7 +152,6 @@ static void lcd_write_pixel(uint8_t x, uint8_t y, uint16_t color)
 
 void setLeds(uint8_t bitfield)
 {
-	bitfield = 0 ? 1 : bitfield;
 	HAL_GPIO_WritePin(led1_GPIO_Port, led1_Pin, !(bitfield & 1));
 	HAL_GPIO_WritePin(led2_GPIO_Port, led2_Pin, !((bitfield >> 1) & 1));
 	HAL_GPIO_WritePin(led3_GPIO_Port, led3_Pin, !((bitfield >> 2) & 1));
