@@ -178,6 +178,7 @@ HAL_StatusTypeDef HAL_UART_Init(UART_HandleTypeDef *huart);
 HAL_StatusTypeDef HAL_UART_Transmit(UART_HandleTypeDef *huart, uint8_t *data, uint16_t size, uint32_t timeout);
 void HAL_UART_MspInit(UART_HandleTypeDef *huart);
 void HAL_UART_MspDeInit(UART_HandleTypeDef *huart);
+HAL_StatusTypeDef HAL_UART_DeInit(UART_HandleTypeDef *huart);
 
 /* ---- ADC ---- */
 #define ADC_SCAN_DISABLE 0x00000000U
@@ -404,6 +405,10 @@ typedef struct {
     int tim_irq_calls;
     char uart_out[256];
     size_t uart_out_len;
+    int uart_transmits; /* HAL_UART_Transmit calls */
+    int uart_deinits;   /* HAL_UART_DeInit calls */
+    uint32_t uart_init_clocks;  /* clocks on when HAL_UART_Init was called */
+    int uart_init_gpio_inits;   /* HAL_GPIO_Init calls before HAL_UART_Init */
     /* PCD (USB) */
     PCD_HandleTypeDef *pcd;
     int pcd_inits, pcd_deinits, pcd_starts, pcd_stops, pcd_irqs;

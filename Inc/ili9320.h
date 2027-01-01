@@ -4,25 +4,25 @@ typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
 
-#define Set_nWr 	HAL_GPIO_WritePin(lcd_wr_GPIO_Port, lcd_wr_Pin, GPIO_PIN_SET);
-#define Clr_nWr 	HAL_GPIO_WritePin(lcd_wr_GPIO_Port, lcd_wr_Pin, GPIO_PIN_RESET);
+#define Set_nWr 	do { HAL_GPIO_WritePin(lcd_wr_GPIO_Port, lcd_wr_Pin, GPIO_PIN_SET); } while (0)
+#define Clr_nWr 	do { HAL_GPIO_WritePin(lcd_wr_GPIO_Port, lcd_wr_Pin, GPIO_PIN_RESET); } while (0)
 
-#define Set_Cs  	HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_SET);
-#define Clr_Cs  	HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_RESET);
+#define Set_Cs  	do { HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_SET); } while (0)
+#define Clr_Cs  	do { HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_RESET); } while (0)
 
-#define Set_Rs  	HAL_GPIO_WritePin(lcd_rs_GPIO_Port, lcd_rs_Pin, GPIO_PIN_SET);
-#define Clr_Rs  	HAL_GPIO_WritePin(lcd_rs_GPIO_Port, lcd_rs_Pin, GPIO_PIN_RESET);
+#define Set_Rs  	do { HAL_GPIO_WritePin(lcd_rs_GPIO_Port, lcd_rs_Pin, GPIO_PIN_SET); } while (0)
+#define Clr_Rs  	do { HAL_GPIO_WritePin(lcd_rs_GPIO_Port, lcd_rs_Pin, GPIO_PIN_RESET); } while (0)
 
-#define Set_nRd 	HAL_GPIO_WritePin(lcd_rd_GPIO_Port, lcd_rd_Pin, GPIO_PIN_SET);
-#define Clr_nRd 	HAL_GPIO_WritePin(lcd_rd_GPIO_Port, lcd_rd_Pin, GPIO_PIN_RESET);
+#define Set_nRd 	do { HAL_GPIO_WritePin(lcd_rd_GPIO_Port, lcd_rd_Pin, GPIO_PIN_SET); } while (0)
+#define Clr_nRd 	do { HAL_GPIO_WritePin(lcd_rd_GPIO_Port, lcd_rd_Pin, GPIO_PIN_RESET); } while (0)
 
 #if 0
-#define Set_Rst 	HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_SET);
-#define Clr_Rst 	HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_RESET);
+#define Set_Rst 	do { HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_SET); } while (0)
+#define Clr_Rst 	do { HAL_GPIO_WritePin(lcd_cs_GPIO_Port, lcd_cs_Pin, GPIO_PIN_RESET); } while (0)
 #endif
 
-#define Lcd_Light_ON   	HAL_GPIO_WritePin(BL_EN_GPIO_Port, BL_EN_Pin, GPIO_PIN_SET);
-#define Lcd_Light_OFF  	HAL_GPIO_WritePin(BL_EN_GPIO_Port, BL_EN_Pin, GPIO_PIN_RESET);
+#define Lcd_Light_ON   	do { HAL_GPIO_WritePin(BL_EN_GPIO_Port, BL_EN_Pin, GPIO_PIN_SET); } while (0)
+#define Lcd_Light_OFF  	do { HAL_GPIO_WritePin(BL_EN_GPIO_Port, BL_EN_Pin, GPIO_PIN_RESET); } while (0)
 
 
 u16 CheckController(void);
@@ -32,7 +32,7 @@ void ili9320_Reset(void);
 void ili9320_WriteRegister(u16 index,u16 dat);
 void ili9320_SetCursor(u16 x,u16 y);
 void ili9320_SetWindows(u16 StartX,u16 StartY,u16 EndX,u16 EndY);
-void ili9320_DrawPicture(u16 x0, u16 y0,u16 dX,u16 dY,u16 *pic);
+void ili9320_DrawPicture(u16 x0, u16 y0,u16 dX,u16 dY,const u16 *pic);
 void ili9320_SetPoint(u16 x,u16 y,u16 point);
 void ili9320_PutChar(u16 x,u16 y,u8 c,u16 charColor,u16 bkColor);
 void ili9320_Clear(u16 dat);

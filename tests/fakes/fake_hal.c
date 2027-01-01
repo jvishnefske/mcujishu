@@ -154,13 +154,30 @@ HAL_StatusTypeDef HAL_SPI_Init(SPI_HandleTypeDef *hspi) {
 
 HAL_StatusTypeDef HAL_UART_Init(UART_HandleTypeDef *huart) {
     fake_hal.uart = huart;
+    fake_hal.uart_init_clocks = fake_hal.clocks;
+    fake_hal.uart_init_gpio_inits = fake_hal.gpio_init_count;
     HAL_UART_MspInit(huart);
     return result_of("HAL_UART_Init");
+}
+
+/* The HAL's own weak, empty MSP callbacks, which the firmware does not
+ * override for the UART (Src/usart.c sets USART1 up itself). */
+__attribute__((weak)) void HAL_UART_MspInit(UART_HandleTypeDef *huart) { (void)huart; }
+__attribute__((weak)) void HAL_UART_MspDeInit(UART_HandleTypeDef *huart) { (void)huart; }
+
+HAL_StatusTypeDef HAL_UART_DeInit(UART_HandleTypeDef *huart) {
+    fake_hal.uart_deinits++;
+    HAL_UART_MspDeInit(huart);
+    return result_of("HAL_UART_DeInit");
 }
 
 HAL_StatusTypeDef HAL_UART_Transmit(UART_HandleTypeDef *huart, uint8_t *data, uint16_t size, uint32_t timeout) {
     (void)huart;
     (void)timeout;
+    fake_hal.uart_transmits++;
+    if (result_of("HAL_UART_Transmit") != HAL_OK) {
+        return fake_hal.failing_status;
+    }
     for (uint16_t i = 0; i < size && fake_hal.uart_out_len < sizeof(fake_hal.uart_out) - 1U; i++) {
         fake_hal.uart_out[fake_hal.uart_out_len++] = (char)data[i];
     }

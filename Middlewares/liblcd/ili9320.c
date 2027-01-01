@@ -308,10 +308,10 @@ void ili9320_Initializtion()
 	 ** PC0    <----> BK_LED     **
 	 ******************************/
 	ili9320_WriteData(0xffff);
-	Set_nWr
-	Set_Cs
-	Set_Rs
-	Set_nRd
+	Set_nWr;
+	Set_Cs;
+	Set_Rs;
+	Set_nRd;
 	ili9320_SpinDelay(3);
 	ili9320_WriteRegister(0x0000, 0x0001);
 	ili9320_Delay(10000);
@@ -406,25 +406,18 @@ __inline void ili9320_SetWindows(u16 StartX, u16 StartY, u16 EndX, u16 EndY)
  ****************************************************************************/
 void ili9320_Clear(u16 dat)
 {
-	u32 i;
-
 	ili9320_SetCursor(0x0000, 0x0000);
-	Clr_Cs
-	;
+	Clr_Cs;
 	ili9320_WriteIndex(0x0022);
-	Set_Rs
-	;
-	for (i = 0; i < 76800; i++)
+	Set_Rs;
+	for (u32 i = 0; i < 76800; i++)
 	{
 		ili9320_WriteData(dat);
-		Clr_nWr
-		;
-		Set_nWr
-		;
+		Clr_nWr;
+		Set_nWr;
 	}
 
-	Set_Cs
-	;
+	Set_Cs;
 }
 
 /****************************************************************************
@@ -441,25 +434,19 @@ u16 ili9320_GetPoint(u16 x, u16 y)
 {
 	u16 temp;
 	ili9320_SetCursor(x, y);
-	Clr_Cs
-	;
+	Clr_Cs;
 	ili9320_WriteIndex(0x0022);
-	Clr_nRd
-	;
-	temp = ili9320_ReadData(); //dummy
-	Set_nRd
-	;
-	Clr_nRd
-	;
+	Clr_nRd;
+	(void) ili9320_ReadData(); //dummy
+	Set_nRd;
+	Clr_nRd;
 	temp = ili9320_ReadData();
-	Set_nRd
-	;
-	Set_Cs
-	;
+	Set_nRd;
+	Set_Cs;
 	if (DeviceCode != 0x7783 && DeviceCode != 0x4531)
 		temp = ili9320_BGR2RGB(temp);
 
-	return (temp);
+	return temp;
 }
 
 /****************************************************************************
@@ -478,18 +465,13 @@ void ili9320_SetPoint(u16 x, u16 y, u16 point)
 		return;
 	ili9320_SetCursor(x, y);
 
-	Clr_Cs
-	;
+	Clr_Cs;
 	ili9320_WriteIndex(0x0022);
-	Set_Rs
-	;
+	Set_Rs;
 	ili9320_WriteData(point);
-	Clr_nWr
-	;
-	Set_nWr
-	;
-	Set_Cs
-	;
+	Clr_nWr;
+	Set_nWr;
+	Set_Cs;
 }
 
 /****************************************************************************
@@ -504,49 +486,38 @@ void ili9320_SetPoint(u16 x, u16 y, u16 point)
  * ˵    ����ͼƬȡģ��ʽΪˮƽɨ�裬16λ��ɫģʽ
  * ���÷�����ili9320_DrawPicture(0,0,100,100,(u16*)demo);
  ****************************************************************************/
-void ili9320_DrawPicture(u16 x0, u16 y0, u16 dX, u16 dY, u16 *pic)
+void ili9320_DrawPicture(u16 x0, u16 y0, u16 dX, u16 dY, const u16 *pic)
 {
 	for (int i = 0, n = 0; i < dX; i++)
 	{
 		ili9320_SetCursor(x0 + i, y0);
-		Clr_Cs
-		;
+		Clr_Cs;
 		ili9320_WriteIndex(0x0022);
-		Set_Rs
-		;
+		Set_Rs;
 		for (int j = 0; j < dY; j++)
 		{
 			ili9320_WriteData(pic[n++]);
-			Clr_nWr
-			;
-			Set_nWr
-			;
+			Clr_nWr;
+			Set_nWr;
 		}
-		Set_Cs
-		;
+		Set_Cs;
 	}
 }
 
 void ili9320_VLine(u16 x0, u16 y0, u16 h, u16 color)
 {
-	int i;
 	ili9320_SetCursor(x0, y0);
-	Clr_Cs
-	;
+	Clr_Cs;
 	ili9320_WriteIndex(0x0022);
-	Set_Rs
-	;
-	for (i = 0; i < h; i++)
+	Set_Rs;
+	for (int i = 0; i < h; i++)
 	{
 		ili9320_WriteData(color);
-		Clr_nWr
-		;
-		Set_nWr
-		;
+		Clr_nWr;
+		Set_nWr;
 	}
 
-	Set_Cs
-	;
+	Set_Cs;
 
 }
 
@@ -564,15 +535,10 @@ void ili9320_VLine(u16 x0, u16 y0, u16 h, u16 color)
 
 void ili9320_PutChar(u16 x, u16 y, u8 c, u16 charColor, u16 bkColor)
 {
-	u16 i = 0;
-	u16 j = 0;
-
-	u8 tmp_char = 0;
-
-	for (i = 0; i < 16; i++)
+	for (u16 i = 0; i < 16; i++)
 	{
-		tmp_char = ascii_8x16[((c - 0x20) * 16) + i];
-		for (j = 0; j < 8; j++)
+		u8 tmp_char = ascii_8x16[((c - 0x20) * 16) + i];
+		for (u16 j = 0; j < 8; j++)
 		{
 			if (((tmp_char >> (7 - j)) & 0x01) == 0x01)
 			{
@@ -603,12 +569,9 @@ void ili9320_Test()
 	ili9320_WriteRegister(0x0051, 239); //ˮƽGRAM��ֹλ��
 	ili9320_WriteRegister(0x0052, 0); //��ֱGRAM��ʼλ��
 	ili9320_WriteRegister(0x0053, 319); //��ֱGRAM��ֹλ��
-	Clr_Cs
-	;
+	Clr_Cs;
 	ili9320_WriteIndex(0x0022);
-	Set_Rs
-	;
-	R_data = 0;
+	Set_Rs;
 	G_data = 0;
 	B_data = 0;
 	for (j = 0; j < 50; j++) //��ɫ��ǿ��
@@ -617,15 +580,11 @@ void ili9320_Test()
 		{
 			R_data = i / 8;
 			ili9320_WriteData(R_data << 11 | G_data << 5 | B_data);
-			Clr_nWr
-			;
-			Set_nWr
-			;
+			Clr_nWr;
+			Set_nWr;
 		}
 	}
 	R_data = 0x1f;
-	G_data = 0x3f;
-	B_data = 0x1f;
 	for (j = 0; j < 50; j++)
 	{
 		for (i = 0; i < 240; i++)
@@ -633,15 +592,12 @@ void ili9320_Test()
 			G_data = 0x3f - (i / 4);
 			B_data = 0x1f - (i / 8);
 			ili9320_WriteData(R_data << 11 | G_data << 5 | B_data);
-			Clr_nWr
-			;
-			Set_nWr
-			;
+			Clr_nWr;
+			Set_nWr;
 		}
 	}
 //----------------------------------
 	R_data = 0;
-	G_data = 0;
 	B_data = 0;
 	for (j = 0; j < 50; j++) //��ɫ��ǿ��
 	{
@@ -649,16 +605,12 @@ void ili9320_Test()
 		{
 			G_data = i / 4;
 			ili9320_WriteData(R_data << 11 | G_data << 5 | B_data);
-			Clr_nWr
-			;
-			Set_nWr
-			;
+			Clr_nWr;
+			Set_nWr;
 		}
 	}
 
-	R_data = 0x1f;
 	G_data = 0x3f;
-	B_data = 0x1f;
 	for (j = 0; j < 50; j++)
 	{
 		for (i = 0; i < 240; i++)
@@ -666,35 +618,26 @@ void ili9320_Test()
 			R_data = 0x1f - (i / 8);
 			B_data = 0x1f - (i / 8);
 			ili9320_WriteData(R_data << 11 | G_data << 5 | B_data);
-			Clr_nWr
-			;
-			Set_nWr
-			;
+			Clr_nWr;
+			Set_nWr;
 		}
 	}
 //----------------------------------
 
 	R_data = 0;
 	G_data = 0;
-	B_data = 0;
 	for (j = 0; j < 60; j++) //��ɫ��ǿ��
 	{
 		for (i = 0; i < 240; i++)
 		{
 			B_data = i / 8;
 			ili9320_WriteData(R_data << 11 | G_data << 5 | B_data);
-			Clr_nWr
-			;
-			Set_nWr
-			;
+			Clr_nWr;
+			Set_nWr;
 		}
 	}
 
-	B_data = 0;
-	R_data = 0x1f;
-	G_data = 0x3f;
 	B_data = 0x1f;
-
 	for (j = 0; j < 60; j++)
 	{
 		for (i = 0; i < 240; i++)
@@ -702,14 +645,11 @@ void ili9320_Test()
 			G_data = 0x3f - (i / 4);
 			R_data = 0x1f - (i / 8);
 			ili9320_WriteData(R_data << 11 | G_data << 5 | B_data);
-			Clr_nWr
-			;
-			Set_nWr
-			;
+			Clr_nWr;
+			Set_nWr;
 		}
 	}
-	Set_Cs
-	;
+	Set_Cs;
 }
 
 /****************************************************************************
@@ -730,7 +670,7 @@ u16 ili9320_BGR2RGB(u16 c)
 
 	rgb = (b << 11) + (g << 5) + (r << 0);
 
-	return (rgb);
+	return rgb;
 }
 
 /****************************************************************************
@@ -743,17 +683,12 @@ u16 ili9320_BGR2RGB(u16 c)
  ****************************************************************************/
 __inline void ili9320_WriteIndex(u16 idx)
 {
-	Clr_Rs
-	;
-	Set_nRd
-	;
+	Clr_Rs;
+	Set_nRd;
 	ili9320_WriteData(idx);
-	Clr_nWr
-	;
-	Set_nWr
-	;
-	Set_Rs
-	;
+	Clr_nWr;
+	Set_nWr;
+	Set_Rs;
 }
 
 /****************************************************************************
@@ -808,16 +743,12 @@ __inline u16 ili9320_ReadData(void)
  ****************************************************************************/
 __inline u16 ili9320_ReadRegister(u16 index)
 {
-	Clr_Cs
-	;
+	Clr_Cs;
 	ili9320_WriteIndex(index);
-	Clr_nRd
-	;
+	Clr_nRd;
 	index = ili9320_ReadData();
-	Set_nRd
-	;
-	Set_Cs
-	;
+	Set_nRd;
+	Set_Cs;
 	return index;
 }
 
@@ -841,26 +772,17 @@ __inline void ili9320_WriteRegister(u16 index, u16 dat)
 	 ** DB[0:15]  ---------[index]----------[data]-----------------------  **
 	 **                                                                    **
 	 ************************************************************************/
-	Clr_Cs
-	;
-	Clr_Rs
-	;
-	Set_nRd
-	;
+	Clr_Cs;
+	Clr_Rs;
+	Set_nRd;
 	ili9320_WriteData(index);
-	Clr_nWr
-	;
-	Set_nWr
-	;
-	Set_Rs
-	;
+	Clr_nWr;
+	Set_nWr;
+	Set_Rs;
 	ili9320_WriteData(dat);
-	Clr_nWr
-	;
-	Set_nWr
-	;
-	Set_Cs
-	;
+	Clr_nWr;
+	Set_nWr;
+	Set_Cs;
 }
 
 /****************************************************************************
@@ -896,13 +818,11 @@ void ili9320_BackLight(u8 status)
 {
 	if (status >= 1)
 	{
-		Lcd_Light_ON
-		;
+		Lcd_Light_ON;
 	}
 	else
 	{
-		Lcd_Light_OFF
-		;
+		Lcd_Light_OFF;
 	}
 }
 

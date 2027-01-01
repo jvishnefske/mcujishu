@@ -70,6 +70,7 @@ extern UART_HandleTypeDef huart1;
 extern void _Error_Handler(char *, int);
 
 void MX_USART1_UART_Init(void);
+void MX_USART1_UART_DeInit(void);
 
 /* USER CODE BEGIN Prototypes */
 

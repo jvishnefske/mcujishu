@@ -106,15 +106,27 @@ void test_uart(Checker &expect) {
     expect(has_clock(FAKE_CLOCK_USART1), "USART1 clocked");
     expect(fake_hal.gpio_init_count == 2 && gpio_init(0).init.Pin == GPIO_PIN_9 && gpio_init(1).init.Pin == GPIO_PIN_10,
            "TX alternate function, RX input");
-    HAL_UART_MspDeInit(&huart1);
+
+    MX_USART1_UART_DeInit();
+    expect(fake_hal.uart_deinits == 1, "USART1 stopped through the HAL");
     expect(!has_clock(FAKE_CLOCK_USART1), "USART1 clock off");
     expect(fake_hal.gpio_deinit[0] == (GPIO_PIN_9 | GPIO_PIN_10), "UART pins released");
 
+    /* USART1 is set up before HAL_UART_Init, so the HAL's MSP callbacks are its own
+       empty ones: they touch no clock or pin, for USART1 or any other UART. */
     fake_hal_reset();
+    HAL_UART_MspInit(&huart1);
+    HAL_UART_MspDeInit(&huart1);
     UART_HandleTypeDef other{};
     HAL_UART_MspInit(&other);
     HAL_UART_MspDeInit(&other);
-    expect(fake_hal.clocks == 0 && fake_hal.gpio_init_count == 0, "another UART is left alone");
+    expect(fake_hal.clocks == 0 && fake_hal.gpio_init_count == 0 && fake_hal.gpio_deinit[0] == 0,
+           "the HAL's UART MSP callbacks are left to the HAL");
+
+    fake_hal_reset();
+    MX_USART1_UART_Init();
+    expect((fake_hal.uart_init_clocks & (1U << FAKE_CLOCK_USART1)) != 0 && fake_hal.uart_init_gpio_inits == 2,
+           "USART1 clock and pins set before HAL_UART_Init");
 }
 
 void test_console(Checker &expect) {
@@ -123,6 +135,28 @@ void test_console(Checker &expect) {
     expect(puts("abc") == 3, "puts reports its length");
     expect(putchar('x') == 'x', "putchar returns the character");
     expect(std::string(fake_hal.uart_out) == "helloabcx", "console goes out on USART1");
+    expect(fake_hal.uart_transmits == 3, "one transmit per short write");
+
+    // Writes longer than the 64-byte copy go out in order, 64 bytes at a time.
+    fake_hal_reset();
+    std::string text;
+    for (int i = 0; i < 150; i++) {
+        text += static_cast<char>('a' + i % 26);
+    }
+    expect(_write(1, text.data(), text.size()) == 150, "long write reports every byte");
+    expect(std::string(fake_hal.uart_out) == text, "long write goes out whole and in order");
+    expect(fake_hal.uart_transmits == 3, "150 bytes in chunks of 64, 64 and 22");
+
+    fake_hal_reset();
+    expect(_write(1, "", 0) == 0 && fake_hal.uart_transmits == 0, "empty write transmits nothing");
+
+    // Output stops at the first chunk the UART fails to send.
+    fake_hal_reset();
+    fake_hal.failing_call = "HAL_UART_Transmit";
+    fake_hal.failing_status = HAL_TIMEOUT;
+    expect(_write(1, text.data(), text.size()) == 150, "a timed-out write still reports its size");
+    expect(fake_hal.uart_transmits == 1 && fake_hal.uart_out_len == 0, "nothing more is sent after a timeout");
+    expect(puts("abc") == 3 && fake_hal.uart_transmits == 2, "puts tries once and stops");
 }
 
 void test_adc_and_watchdog(Checker &expect) {
