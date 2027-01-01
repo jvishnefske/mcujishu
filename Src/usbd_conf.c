@@ -179,20 +179,8 @@ void HAL_PCD_SOFCallback(PCD_HandleTypeDef *hpcd)
   */
 void HAL_PCD_ResetCallback(PCD_HandleTypeDef *hpcd)
 { 
-  USBD_SpeedTypeDef speed = USBD_SPEED_FULL;
-
-  /* Set USB current speed. */
-  switch (hpcd->Init.speed)
-  {
-  case PCD_SPEED_FULL:
-    speed = USBD_SPEED_FULL;
-    break;
-	
-  default:
-    speed = USBD_SPEED_FULL;
-    break;    
-  }
-  USBD_LL_SetSpeed((USBD_HandleTypeDef*)hpcd->pData, speed);
+  /* Set USB current speed: the STM32F1 USB peripheral is full speed only (PCD_SPEED_FULL). */
+  USBD_LL_SetSpeed((USBD_HandleTypeDef*)hpcd->pData, USBD_SPEED_FULL);
   
   /* Reset Device. */
   USBD_LL_Reset((USBD_HandleTypeDef*)hpcd->pData);
