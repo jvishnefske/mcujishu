@@ -223,6 +223,94 @@ void SystemInit (void)
 }
 
 /**
+  * @brief  Sets SystemCoreClock from the PLL settings in RCC, when the PLL is the system clock.
+  * @param  None
+  * @retval None
+  */
+static void SystemCoreClockUpdateFromPll(void)
+{
+  uint32_t pllmull = 0U, pllsource = 0U;
+
+#if defined(STM32F105xC) || defined(STM32F107xC)
+  uint32_t prediv1source = 0U, prediv1factor = 0U, prediv2factor = 0U, pll2mull = 0U;
+#endif /* STM32F105xC */
+
+#if defined(STM32F100xB) || defined(STM32F100xE)
+  uint32_t prediv1factor = 0U;
+#endif /* STM32F100xB or STM32F100xE */
+
+  /* Get PLL clock source and multiplication factor ----------------------*/
+  pllmull = RCC->CFGR & RCC_CFGR_PLLMULL;
+  pllsource = RCC->CFGR & RCC_CFGR_PLLSRC;
+  
+#if !defined(STM32F105xC) && !defined(STM32F107xC)      
+  pllmull = ( pllmull >> 18U) + 2U;
+  
+  if (pllsource == 0x00U)
+  {
+    /* HSI oscillator clock divided by 2 selected as PLL clock entry */
+    SystemCoreClock = (HSI_VALUE >> 1U) * pllmull;
+  }
+  else
+  {
+ #if defined(STM32F100xB) || defined(STM32F100xE)
+   prediv1factor = (RCC->CFGR2 & RCC_CFGR2_PREDIV1) + 1U;
+   /* HSE oscillator clock selected as PREDIV1 clock entry */
+   SystemCoreClock = (HSE_VALUE / prediv1factor) * pllmull; 
+ #else
+    /* HSE selected as PLL clock entry */
+    if ((RCC->CFGR & RCC_CFGR_PLLXTPRE) != (uint32_t)RESET)
+    {/* HSE oscillator clock divided by 2 */
+      SystemCoreClock = (HSE_VALUE >> 1U) * pllmull;
+    }
+    else
+    {
+      SystemCoreClock = HSE_VALUE * pllmull;
+    }
+ #endif
+  }
+#else
+  pllmull = pllmull >> 18U;
+  
+  if (pllmull != 0x0DU)
+  {
+     pllmull += 2U;
+  }
+  else
+  { /* PLL multiplication factor = PLL input clock * 6.5 */
+    pllmull = 13U / 2U; 
+  }
+        
+  if (pllsource == 0x00U)
+  {
+    /* HSI oscillator clock divided by 2 selected as PLL clock entry */
+    SystemCoreClock = (HSI_VALUE >> 1U) * pllmull;
+  }
+  else
+  {/* PREDIV1 selected as PLL clock entry */
+    
+    /* Get PREDIV1 clock source and division factor */
+    prediv1source = RCC->CFGR2 & RCC_CFGR2_PREDIV1SRC;
+    prediv1factor = (RCC->CFGR2 & RCC_CFGR2_PREDIV1) + 1U;
+    
+    if (prediv1source == 0U)
+    { 
+      /* HSE oscillator clock selected as PREDIV1 clock entry */
+      SystemCoreClock = (HSE_VALUE / prediv1factor) * pllmull;          
+    }
+    else
+    {/* PLL2 clock selected as PREDIV1 clock entry */
+      
+      /* Get PREDIV2 division factor and PLL2 multiplication factor */
+      prediv2factor = ((RCC->CFGR2 & RCC_CFGR2_PREDIV2) >> 4U) + 1U;
+      pll2mull = ((RCC->CFGR2 & RCC_CFGR2_PLL2MUL) >> 8U) + 2U; 
+      SystemCoreClock = (((HSE_VALUE / prediv2factor) * pll2mull) / prediv1factor) * pllmull;                         
+    }
+  }
+#endif /* STM32F105xC */ 
+}
+
+/**
   * @brief  Update SystemCoreClock variable according to Clock Register Values.
   *         The SystemCoreClock variable contains the core clock (HCLK), it can
   *         be used by the user application to setup the SysTick timer or configure
@@ -259,15 +347,7 @@ void SystemInit (void)
   */
 void SystemCoreClockUpdate (void)
 {
-  uint32_t tmp = 0U, pllmull = 0U, pllsource = 0U;
-
-#if defined(STM32F105xC) || defined(STM32F107xC)
-  uint32_t prediv1source = 0U, prediv1factor = 0U, prediv2factor = 0U, pll2mull = 0U;
-#endif /* STM32F105xC */
-
-#if defined(STM32F100xB) || defined(STM32F100xE)
-  uint32_t prediv1factor = 0U;
-#endif /* STM32F100xB or STM32F100xE */
+  uint32_t tmp = 0U;
     
   /* Get SYSCLK source -------------------------------------------------------*/
   tmp = RCC->CFGR & RCC_CFGR_SWS;
@@ -282,75 +362,7 @@ void SystemCoreClockUpdate (void)
       break;
     case 0x08U:  /* PLL used as system clock */
 
-      /* Get PLL clock source and multiplication factor ----------------------*/
-      pllmull = RCC->CFGR & RCC_CFGR_PLLMULL;
-      pllsource = RCC->CFGR & RCC_CFGR_PLLSRC;
-      
-#if !defined(STM32F105xC) && !defined(STM32F107xC)      
-      pllmull = ( pllmull >> 18U) + 2U;
-      
-      if (pllsource == 0x00U)
-      {
-        /* HSI oscillator clock divided by 2 selected as PLL clock entry */
-        SystemCoreClock = (HSI_VALUE >> 1U) * pllmull;
-      }
-      else
-      {
- #if defined(STM32F100xB) || defined(STM32F100xE)
-       prediv1factor = (RCC->CFGR2 & RCC_CFGR2_PREDIV1) + 1U;
-       /* HSE oscillator clock selected as PREDIV1 clock entry */
-       SystemCoreClock = (HSE_VALUE / prediv1factor) * pllmull; 
- #else
-        /* HSE selected as PLL clock entry */
-        if ((RCC->CFGR & RCC_CFGR_PLLXTPRE) != (uint32_t)RESET)
-        {/* HSE oscillator clock divided by 2 */
-          SystemCoreClock = (HSE_VALUE >> 1U) * pllmull;
-        }
-        else
-        {
-          SystemCoreClock = HSE_VALUE * pllmull;
-        }
- #endif
-      }
-#else
-      pllmull = pllmull >> 18U;
-      
-      if (pllmull != 0x0DU)
-      {
-         pllmull += 2U;
-      }
-      else
-      { /* PLL multiplication factor = PLL input clock * 6.5 */
-        pllmull = 13U / 2U; 
-      }
-            
-      if (pllsource == 0x00U)
-      {
-        /* HSI oscillator clock divided by 2 selected as PLL clock entry */
-        SystemCoreClock = (HSI_VALUE >> 1U) * pllmull;
-      }
-      else
-      {/* PREDIV1 selected as PLL clock entry */
-        
-        /* Get PREDIV1 clock source and division factor */
-        prediv1source = RCC->CFGR2 & RCC_CFGR2_PREDIV1SRC;
-        prediv1factor = (RCC->CFGR2 & RCC_CFGR2_PREDIV1) + 1U;
-        
-        if (prediv1source == 0U)
-        { 
-          /* HSE oscillator clock selected as PREDIV1 clock entry */
-          SystemCoreClock = (HSE_VALUE / prediv1factor) * pllmull;          
-        }
-        else
-        {/* PLL2 clock selected as PREDIV1 clock entry */
-          
-          /* Get PREDIV2 division factor and PLL2 multiplication factor */
-          prediv2factor = ((RCC->CFGR2 & RCC_CFGR2_PREDIV2) >> 4U) + 1U;
-          pll2mull = ((RCC->CFGR2 & RCC_CFGR2_PLL2MUL) >> 8U) + 2U; 
-          SystemCoreClock = (((HSE_VALUE / prediv2factor) * pll2mull) / prediv1factor) * pllmull;                         
-        }
-      }
-#endif /* STM32F105xC */ 
+      SystemCoreClockUpdateFromPll();
       break;
 
     default:

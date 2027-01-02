@@ -203,20 +203,6 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-#if 0
-void StartBlinkTask(void const * argument){
-	(void) argument;
-	for(;;){
-		//printf("how much is possible to transmit over the usart?");
-		//putchar('.');
-		//char * my_string =  "hello";
-		//uint32_t timeout = 1;
-		//HAL_UART_Transmit(&huart1, (uint8_t *)my_string, (uint16_t) strlen(my_string),timeout );
-		osDelay(200);
-	    HAL_GPIO_TogglePin(led4_GPIO_Port, led4_Pin);
-	}
-}
-#endif
 /* USER CODE END 4 */
 
 /**
