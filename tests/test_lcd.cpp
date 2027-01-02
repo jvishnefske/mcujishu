@@ -27,7 +27,7 @@ void idle_bus() {
 }
 
 /** GRAM cell for screen point (x, y) under the default (ILI9320) addressing. */
-uint16_t pixel(u16 x, u16 y) { return fake_lcd.gram[y][0x13f - x]; }
+uint16_t pixel(u16 x, u16 y) { return fake_lcd().gram[y][0x13f - x]; }
 
 void test_bgr2rgb(Checker &expect) {
     expect(ili9320_BGR2RGB(0xF800) == 0x001F, "red becomes blue");
@@ -53,19 +53,19 @@ void test_data_lines(Checker &expect) {
 void test_registers(Checker &expect) {
     idle_bus();
     ili9320_WriteRegister(0x0003, 0x1030);
-    expect(fake_lcd.reg[0x03] == 0x1030, "register written");
-    expect(fake_lcd.index_writes == 1 && fake_lcd.data_writes == 1, "one index and one data cycle");
+    expect(fake_lcd().reg[0x03] == 0x1030, "register written");
+    expect(fake_lcd().index_writes == 1 && fake_lcd().data_writes == 1, "one index and one data cycle");
     expect((GPIOC->ODR & kCs) != 0, "chip deselected after a write");
 
     expect(ili9320_ReadRegister(0x0003) == 0x1030, "register read back");
     expect((GPIOC->ODR & kCs) != 0, "chip deselected after a read");
 
-    fake_lcd.device_code = 0x9325;
+    fake_lcd().device_code = 0x9325;
     expect(ili9320_ReadRegister(0x0000) == 0x9325, "register 0 reads the device code");
 
     HAL_GPIO_WritePin(GPIOC, kCs, GPIO_PIN_RESET);
     ili9320_WriteIndex(0x0050);
-    expect(fake_lcd.index == 0x0050, "index cycle selects a register");
+    expect(fake_lcd().index == 0x0050, "index cycle selects a register");
     expect((GPIOC->ODR & GPIO_PIN_8) != 0, "RS high again after an index cycle");
 }
 
@@ -89,13 +89,13 @@ void test_initialization(Checker &expect) {
     }};
     for (const InitCase &c : cases) {
         idle_bus();
-        fake_lcd.device_code = c.code;
+        fake_lcd().device_code = c.code;
         ili9320_Initializtion();
         expect(DeviceCode == c.code, "controller detected");
-        expect(fake_lcd.reg[c.marker_reg] == c.marker_value, "controller's own init sequence ran");
-        expect(fake_lcd.reg[0x07] == c.display_control, "display control set for the controller");
-        expect(fake_lcd.pixel_writes == 2U * kWidth * kHeight, "screen cleared twice");
-        expect(fake_lcd.gram[0][0] == 0xf800 && fake_lcd.gram[kWidth - 1][kHeight - 1] == 0xf800, "screen left red");
+        expect(fake_lcd().reg[c.marker_reg] == c.marker_value, "controller's own init sequence ran");
+        expect(fake_lcd().reg[0x07] == c.display_control, "display control set for the controller");
+        expect(fake_lcd().pixel_writes == 2U * kWidth * kHeight, "screen cleared twice");
+        expect(fake_lcd().gram[0][0] == 0xf800 && fake_lcd().gram[kWidth - 1][kHeight - 1] == 0xf800, "screen left red");
     }
 }
 
@@ -103,20 +103,20 @@ void test_cursor(Checker &expect) {
     idle_bus();
     DeviceCode = 0x8989;
     ili9320_SetCursor(10, 20);
-    expect(fake_lcd.reg[0x4e] == 20 && fake_lcd.reg[0x4f] == 0x13f - 10, "SSD1289 cursor");
+    expect(fake_lcd().reg[0x4e] == 20 && fake_lcd().reg[0x4f] == 0x13f - 10, "SSD1289 cursor");
 
     DeviceCode = 0x9919;
     ili9320_SetCursor(10, 20);
-    expect(fake_lcd.reg[0x4e] == 10 && fake_lcd.reg[0x4f] == 20, "ILI9919 cursor");
+    expect(fake_lcd().reg[0x4e] == 10 && fake_lcd().reg[0x4f] == 20, "ILI9919 cursor");
 
     DeviceCode = 0x9320;
     ili9320_SetCursor(10, 20);
-    expect(fake_lcd.reg[0x20] == 20 && fake_lcd.reg[0x21] == 0x13f - 10, "ILI9320 cursor");
+    expect(fake_lcd().reg[0x20] == 20 && fake_lcd().reg[0x21] == 0x13f - 10, "ILI9320 cursor");
 
     ili9320_SetWindows(1, 2, 30, 40);
-    expect(fake_lcd.reg[0x50] == 1 && fake_lcd.reg[0x52] == 2, "window start");
-    expect(fake_lcd.reg[0x51] == 30 && fake_lcd.reg[0x53] == 40, "window end");
-    expect(fake_lcd.reg[0x20] == 2 && fake_lcd.reg[0x21] == 0x13f - 1, "cursor at window start");
+    expect(fake_lcd().reg[0x50] == 1 && fake_lcd().reg[0x52] == 2, "window start");
+    expect(fake_lcd().reg[0x51] == 30 && fake_lcd().reg[0x53] == 40, "window end");
+    expect(fake_lcd().reg[0x20] == 2 && fake_lcd().reg[0x21] == 0x13f - 1, "cursor at window start");
 }
 
 void test_points(Checker &expect) {
@@ -132,10 +132,10 @@ void test_points(Checker &expect) {
     }
 
     DeviceCode = 0x9320;
-    const uint32_t before = fake_lcd.pixel_writes;
+    const uint32_t before = fake_lcd().pixel_writes;
     ili9320_SetPoint(320, 0, 0xffff);
     ili9320_SetPoint(0, 240, 0xffff);
-    expect(fake_lcd.pixel_writes == before, "points off the screen are ignored");
+    expect(fake_lcd().pixel_writes == before, "points off the screen are ignored");
     ili9320_SetPoint(319, 239, 0x0001);
     expect(pixel(319, 239) == 0x0001, "last point on the screen drawn");
 }
@@ -144,7 +144,7 @@ void test_lines_and_pictures(Checker &expect) {
     idle_bus();
     DeviceCode = 0x9320;
     ili9320_VLine(5, 6, 4, 0x0F0F);
-    expect(fake_lcd.pixel_writes == 4, "line of four pixels");
+    expect(fake_lcd().pixel_writes == 4, "line of four pixels");
     bool line = true;
     for (u16 y = 6; y < 10; y++) {
         line = line && pixel(5, y) == 0x0F0F;
@@ -165,7 +165,7 @@ void test_put_char(Checker &expect) {
     const u16 ink = 0xFFFF;
     const u16 paper = 0x0001;
     ili9320_PutChar(8, 16, 'A', ink, paper);
-    expect(fake_lcd.pixel_writes == 8 * 16, "every cell of the 8x16 glyph drawn");
+    expect(fake_lcd().pixel_writes == 8 * 16, "every cell of the 8x16 glyph drawn");
     bool glyph = true;
     int inked = 0;
     for (u16 row = 0; row < 16; row++) {
@@ -184,17 +184,17 @@ void test_pattern_and_clear(Checker &expect) {
     idle_bus();
     DeviceCode = 0x9320;
     ili9320_Test();
-    expect(fake_lcd.pixel_writes == static_cast<uint32_t>(kWidth * kHeight), "test pattern fills the screen");
-    expect(fake_lcd.reg[0x51] == 239 && fake_lcd.reg[0x53] == 319, "pattern window is the whole screen");
-    expect(fake_lcd.gram[0][kHeight - 1] == 0, "pattern starts black");
-    expect(fake_lcd.gram[kWidth - 1][kHeight - 1] == (29 << 11), "red ramps up along a row");
+    expect(fake_lcd().pixel_writes == static_cast<uint32_t>(kWidth * kHeight), "test pattern fills the screen");
+    expect(fake_lcd().reg[0x51] == 239 && fake_lcd().reg[0x53] == 319, "pattern window is the whole screen");
+    expect(fake_lcd().gram[0][kHeight - 1] == 0, "pattern starts black");
+    expect(fake_lcd().gram[kWidth - 1][kHeight - 1] == (29 << 11), "red ramps up along a row");
     expect((GPIOC->ODR & kCs) != 0, "chip deselected after the pattern");
 
     ili9320_Clear(0x1111);
     bool cleared = true;
     for (int x = 0; x < kWidth; x++) {
         for (int y = 0; y < kHeight; y++) {
-            cleared = cleared && fake_lcd.gram[x][y] == 0x1111;
+            cleared = cleared && fake_lcd().gram[x][y] == 0x1111;
         }
     }
     expect(cleared, "clear fills every pixel");
@@ -207,9 +207,9 @@ void test_board_controls(Checker &expect) {
     ili9320_BackLight(0);
     expect((GPIOC->ODR & kBacklight) == 0, "backlight off");
 
-    const int writes = fake_hal.gpio_writes;
+    const int writes = fake_hal().gpio.writes;
     ili9320_Reset();
-    expect(fake_hal.gpio_writes == writes, "reset touches no pin (not wired)");
+    expect(fake_hal().gpio.writes == writes, "reset touches no pin (not wired)");
 
     DeviceCode = 0;
     Lcd_Configuration();

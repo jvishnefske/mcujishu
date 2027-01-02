@@ -24,34 +24,34 @@ void test_write16(Checker &expect) {
     expect((GPIOC->ODR & lcd_rs_Pin) != 0, "RS high for data");
     expect((GPIOC->ODR & lcd_wr_Pin) != 0, "WR ends high");
     expect((GPIOC->ODR & lcd_cs_Pin) != 0, "chip select released");
-    expect(fake_lcd.data_writes == 1 && fake_lcd.index_writes == 0, "controller latched one data word");
+    expect(fake_lcd().data_writes == 1 && fake_lcd().index_writes == 0, "controller latched one data word");
 
     lcd_write16(0x0003, 0);
     expect((GPIOC->ODR & lcd_rs_Pin) == 0, "RS low for an index");
-    expect(fake_lcd.index == 0x0003, "controller latched the index");
+    expect(fake_lcd().index == 0x0003, "controller latched the index");
 }
 
 void test_register_write(Checker &expect) {
     fake_hal_reset();
     LCD_CtrlWrite_ILI9320(0x0003, 0x1030);
-    expect(fake_lcd.reg[0x03] == 0x1030, "register written through index then data");
+    expect(fake_lcd().reg[0x03] == 0x1030, "register written through index then data");
 }
 
 void test_init(Checker &expect) {
     fake_hal_reset();
     init_lcd();
-    expect(fake_lcd.reg[0xE5] == 0x8000, "Vcore set");
-    expect(fake_lcd.reg[0x60] == 0x2700, "gate scan line set");
-    expect(fake_lcd.reg[0x51] == 0x00EF && fake_lcd.reg[0x53] == 0x013F, "GRAM area is the whole panel");
-    expect(fake_lcd.reg[0x07] == 0x0173, "display on");
-    expect(fake_rtos.delays == 3 && fake_rtos.delayed_ms == 300, "power-up waits 200 + 50 + 50 ms");
+    expect(fake_lcd().reg[0xE5] == 0x8000, "Vcore set");
+    expect(fake_lcd().reg[0x60] == 0x2700, "gate scan line set");
+    expect(fake_lcd().reg[0x51] == 0x00EF && fake_lcd().reg[0x53] == 0x013F, "GRAM area is the whole panel");
+    expect(fake_lcd().reg[0x07] == 0x0173, "display on");
+    expect(fake_rtos().delays == 3 && fake_rtos().delayed_ms == 300, "power-up waits 200 + 50 + 50 ms");
 }
 
 void test_scan_all_indexes(Checker &expect) {
     fake_hal_reset();
     test_scan();
-    expect(fake_lcd.index_writes == 65535 && fake_lcd.data_writes == 65535, "every index written once");
-    expect(fake_lcd.reg[0x07] == 0 && fake_lcd.reg[0xE5] == 0, "registers written with colour 0");
+    expect(fake_lcd().index_writes == 65535 && fake_lcd().data_writes == 65535, "every index written once");
+    expect(fake_lcd().reg[0x07] == 0 && fake_lcd().reg[0xE5] == 0, "registers written with colour 0");
     expect((GPIOC->ODR & lcd_cs_Pin) != 0, "chip deselected after the scan");
 }
 

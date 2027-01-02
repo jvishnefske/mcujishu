@@ -47,7 +47,7 @@ typedef struct {
     uint8_t id;
     USBD_SpeedTypeDef dev_speed;
     USBD_DescriptorsTypeDef *pDesc;
-    USBD_ClassTypeDef *pClass;
+    const USBD_ClassTypeDef *pClass;
     void *pClassData;
     void *pUserData;
     void *pData;

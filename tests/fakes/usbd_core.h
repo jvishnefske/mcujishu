@@ -13,7 +13,7 @@ extern "C" {
 #endif
 
 USBD_StatusTypeDef USBD_Init(USBD_HandleTypeDef *pdev, USBD_DescriptorsTypeDef *pdesc, uint8_t id);
-USBD_StatusTypeDef USBD_RegisterClass(USBD_HandleTypeDef *pdev, USBD_ClassTypeDef *pclass);
+USBD_StatusTypeDef USBD_RegisterClass(USBD_HandleTypeDef *pdev, const USBD_ClassTypeDef *pclass);
 USBD_StatusTypeDef USBD_Start(USBD_HandleTypeDef *pdev);
 void USBD_GetString(uint8_t *desc, uint8_t *unicode, uint16_t *len);
 
@@ -51,22 +51,35 @@ void USBD_LL_Delay(uint32_t Delay);
 typedef struct {
     USBD_DescriptorsTypeDef *desc;
     uint8_t id;
-    USBD_ClassTypeDef *registered_class;
+    const USBD_ClassTypeDef *registered_class;
     int starts;
     USBD_HandleTypeDef *last_dev;
     uint8_t *setup;
     uint8_t last_epnum;
     uint8_t *last_data;
-    int data_out, data_in, sofs, resets, suspends, resumes, iso_out, iso_in, connects, disconnects;
+    int data_out;
+    int data_in;
+    int sofs;
+    int resets;
+    int suspends;
+    int resumes;
+    int iso_out;
+    int iso_in;
+    int connects;
+    int disconnects;
     USBD_SpeedTypeDef speed;
 } fake_usbd_t;
 
-extern fake_usbd_t fake_usbd;
+/* What the fake core has seen since fake_usbd_reset(). */
+fake_usbd_t *fake_usbd_state(void);
 
 void fake_usbd_reset(void);
 
 #ifdef __cplusplus
 }
+
+/** The fake USB core's record, for C++ tests. */
+inline fake_usbd_t &fake_usbd() { return *fake_usbd_state(); }
 #endif
 
 #endif

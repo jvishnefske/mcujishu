@@ -4,8 +4,10 @@
 #include "usbd_cdc.h"
 #include "usbd_core.h"
 
-fake_usbd_t fake_usbd;
-USBD_ClassTypeDef USBD_CDC = {"CDC"};
+static fake_usbd_t fake_usbd;
+const USBD_ClassTypeDef USBD_CDC = {"CDC"};
+
+fake_usbd_t *fake_usbd_state(void) { return &fake_usbd; }
 
 void fake_usbd_reset(void) { memset(&fake_usbd, 0, sizeof(fake_usbd)); }
 
@@ -18,7 +20,7 @@ USBD_StatusTypeDef USBD_Init(USBD_HandleTypeDef *pdev, USBD_DescriptorsTypeDef *
     return USBD_LL_Init(pdev);
 }
 
-USBD_StatusTypeDef USBD_RegisterClass(USBD_HandleTypeDef *pdev, USBD_ClassTypeDef *pclass) {
+USBD_StatusTypeDef USBD_RegisterClass(USBD_HandleTypeDef *pdev, const USBD_ClassTypeDef *pclass) {
     pdev->pClass = pclass;
     fake_usbd.registered_class = pclass;
     return USBD_OK;
