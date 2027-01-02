@@ -162,7 +162,7 @@ HAL_StatusTypeDef HAL_UART_Init(UART_HandleTypeDef *huart) {
 __attribute__((weak)) void HAL_UART_MspInit(const UART_HandleTypeDef *huart) { (void)huart; }
 __attribute__((weak)) void HAL_UART_MspDeInit(const UART_HandleTypeDef *huart) { (void)huart; }
 
-HAL_StatusTypeDef HAL_UART_DeInit(UART_HandleTypeDef *huart) {
+HAL_StatusTypeDef HAL_UART_DeInit(const UART_HandleTypeDef *huart) {
     fake_hal.uart.deinits++;
     HAL_UART_MspDeInit(huart);
     return result_of("HAL_UART_DeInit");
@@ -237,20 +237,20 @@ HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd) {
     return result_of("HAL_PCD_DeInit");
 }
 
-HAL_StatusTypeDef HAL_PCD_Start(const PCD_HandleTypeDef *hpcd) {
-    (void)hpcd;
+HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd) {
+    fake_hal.usb.last_pcd = hpcd;
     fake_hal.usb.pcd_starts++;
     return result_of("HAL_PCD_Start");
 }
 
-HAL_StatusTypeDef HAL_PCD_Stop(const PCD_HandleTypeDef *hpcd) {
-    (void)hpcd;
+HAL_StatusTypeDef HAL_PCD_Stop(PCD_HandleTypeDef *hpcd) {
+    fake_hal.usb.last_pcd = hpcd;
     fake_hal.usb.pcd_stops++;
     return result_of("HAL_PCD_Stop");
 }
 
-HAL_StatusTypeDef HAL_PCD_EP_Open(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint16_t ep_mps, uint8_t ep_type) {
-    (void)hpcd;
+HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint16_t ep_mps, uint8_t ep_type) {
+    fake_hal.usb.last_pcd = hpcd;
     (void)ep_type;
     fake_hal.usb.last_ep = ep_addr;
     fake_hal.usb.last_len = ep_mps;
@@ -258,15 +258,15 @@ HAL_StatusTypeDef HAL_PCD_EP_Open(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr
     return result_of("HAL_PCD_EP_Open");
 }
 
-HAL_StatusTypeDef HAL_PCD_EP_Close(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr) {
-    (void)hpcd;
+HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr) {
+    fake_hal.usb.last_pcd = hpcd;
     fake_hal.usb.last_ep = ep_addr;
     fake_hal.usb.ep_closes++;
     return result_of("HAL_PCD_EP_Close");
 }
 
-HAL_StatusTypeDef HAL_PCD_EP_Flush(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr) {
-    (void)hpcd;
+HAL_StatusTypeDef HAL_PCD_EP_Flush(PCD_HandleTypeDef *hpcd, uint8_t ep_addr) {
+    fake_hal.usb.last_pcd = hpcd;
     fake_hal.usb.last_ep = ep_addr;
     fake_hal.usb.ep_flushes++;
     return result_of("HAL_PCD_EP_Flush");
@@ -290,8 +290,8 @@ HAL_StatusTypeDef HAL_PCD_EP_ClrStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr) 
     return result_of("HAL_PCD_EP_ClrStall");
 }
 
-HAL_StatusTypeDef HAL_PCD_SetAddress(const PCD_HandleTypeDef *hpcd, uint8_t address) {
-    (void)hpcd;
+HAL_StatusTypeDef HAL_PCD_SetAddress(PCD_HandleTypeDef *hpcd, uint8_t address) {
+    fake_hal.usb.last_pcd = hpcd;
     fake_hal.usb.address = address;
     return result_of("HAL_PCD_SetAddress");
 }

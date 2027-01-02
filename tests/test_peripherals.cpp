@@ -444,6 +444,7 @@ void test_low_level_status(Checker &expect) {
     }
     fake_hal().failing_call = nullptr;
     expect(fake_hal().usb.address == 5, "address passed to the PCD");
+    expect(fake_hal().usb.last_pcd == firmware_hpcd_usb_fs(), "every call goes to the firmware's PCD handle");
 }
 
 void test_low_level_helpers(Checker &expect) {

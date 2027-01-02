@@ -211,7 +211,7 @@ HAL_StatusTypeDef HAL_UART_Transmit(const UART_HandleTypeDef *huart, const uint8
                                     uint32_t timeout);
 void HAL_UART_MspInit(const UART_HandleTypeDef *huart);
 void HAL_UART_MspDeInit(const UART_HandleTypeDef *huart);
-HAL_StatusTypeDef HAL_UART_DeInit(UART_HandleTypeDef *huart);
+HAL_StatusTypeDef HAL_UART_DeInit(const UART_HandleTypeDef *huart);
 
 /* ---- ADC ---- */
 #define ADC_SCAN_DISABLE 0x00000000U
@@ -306,14 +306,14 @@ typedef struct {
 } PCD_HandleTypeDef;
 HAL_StatusTypeDef HAL_PCD_Init(PCD_HandleTypeDef *hpcd);
 HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd);
-HAL_StatusTypeDef HAL_PCD_Start(const PCD_HandleTypeDef *hpcd);
-HAL_StatusTypeDef HAL_PCD_Stop(const PCD_HandleTypeDef *hpcd);
-HAL_StatusTypeDef HAL_PCD_EP_Open(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint16_t ep_mps, uint8_t ep_type);
-HAL_StatusTypeDef HAL_PCD_EP_Close(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr);
-HAL_StatusTypeDef HAL_PCD_EP_Flush(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr);
+HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd);
+HAL_StatusTypeDef HAL_PCD_Stop(PCD_HandleTypeDef *hpcd);
+HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint16_t ep_mps, uint8_t ep_type);
+HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr);
+HAL_StatusTypeDef HAL_PCD_EP_Flush(PCD_HandleTypeDef *hpcd, uint8_t ep_addr);
 HAL_StatusTypeDef HAL_PCD_EP_SetStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr);
 HAL_StatusTypeDef HAL_PCD_EP_ClrStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr);
-HAL_StatusTypeDef HAL_PCD_SetAddress(const PCD_HandleTypeDef *hpcd, uint8_t address);
+HAL_StatusTypeDef HAL_PCD_SetAddress(PCD_HandleTypeDef *hpcd, uint8_t address);
 HAL_StatusTypeDef HAL_PCD_EP_Transmit(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint8_t *buf, uint32_t len);
 HAL_StatusTypeDef HAL_PCD_EP_Receive(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint8_t *buf, uint32_t len);
 uint32_t HAL_PCD_EP_GetRxCount(PCD_HandleTypeDef *hpcd, uint8_t ep_addr);
@@ -497,7 +497,8 @@ typedef struct {
 
 /* The USB device controller (PCD). */
 typedef struct {
-    PCD_HandleTypeDef *pcd;
+    PCD_HandleTypeDef *pcd;      /* the handle HAL_PCD_Init was given */
+    PCD_HandleTypeDef *last_pcd; /* the handle of the last start, stop, endpoint or address call */
     int pcd_inits;
     int pcd_deinits;
     int pcd_starts;
