@@ -2,17 +2,8 @@
 // the parallel bus (tests/fakes/fake_hal.c).
 #include <cstdint>
 
-extern "C" {
-#include "cmsis_os.h"
-#include "main.h"
-#include "stm32f1xx_hal.h"
-void lcd_write16(uint16_t data, uint8_t is_data);
-void LCD_CtrlWrite_ILI9320(uint32_t arg1, uint32_t arg2);
-void init_lcd(void);
-void test_scan(void);
-}
-
 #include "check.h"
+#include "firmware.h"
 
 namespace {
 
@@ -21,13 +12,13 @@ void test_write16(Checker &expect) {
     lcd_write16(0xA55A, 1);
     expect((GPIOC->ODR & 0x00ff) == 0x5A, "low byte on PC0-7");
     expect((GPIOB->ODR & 0xff00) == 0xA500, "high byte on PB8-15");
-    expect((GPIOC->ODR & lcd_rs_Pin) != 0, "RS high for data");
-    expect((GPIOC->ODR & lcd_wr_Pin) != 0, "WR ends high");
-    expect((GPIOC->ODR & lcd_cs_Pin) != 0, "chip select released");
+    expect((GPIOC->ODR & firmware_lcd_rs_pin) != 0, "RS high for data");
+    expect((GPIOC->ODR & firmware_lcd_wr_pin) != 0, "WR ends high");
+    expect((GPIOC->ODR & firmware_lcd_cs_pin) != 0, "chip select released");
     expect(fake_lcd().data_writes == 1 && fake_lcd().index_writes == 0, "controller latched one data word");
 
     lcd_write16(0x0003, 0);
-    expect((GPIOC->ODR & lcd_rs_Pin) == 0, "RS low for an index");
+    expect((GPIOC->ODR & firmware_lcd_rs_pin) == 0, "RS low for an index");
     expect(fake_lcd().index == 0x0003, "controller latched the index");
 }
 
@@ -52,7 +43,7 @@ void test_scan_all_indexes(Checker &expect) {
     test_scan();
     expect(fake_lcd().index_writes == 65535 && fake_lcd().data_writes == 65535, "every index written once");
     expect(fake_lcd().reg[0x07] == 0 && fake_lcd().reg[0xE5] == 0, "registers written with colour 0");
-    expect((GPIOC->ODR & lcd_cs_Pin) != 0, "chip deselected after the scan");
+    expect((GPIOC->ODR & firmware_lcd_cs_pin) != 0, "chip deselected after the scan");
 }
 
 } // namespace

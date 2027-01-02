@@ -39,7 +39,7 @@ set(FIRMWARE_SOURCES
     ${REPO}/Src/usbd_desc.c)
 
 # The firmware and the fakes, with main() renamed so that a test can call it.
-add_library(firmware_host STATIC ${FIRMWARE_SOURCES} fakes/fake_hal.c fakes/fake_usbd.c)
+add_library(firmware_host STATIC ${FIRMWARE_SOURCES} fakes/fake_hal.c fakes/fake_usbd.c firmware.c)
 target_include_directories(firmware_host PUBLIC fakes ${REPO}/Inc ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(firmware_host PUBLIC STM32F103xB)
 set_source_files_properties(${REPO}/Src/main.c PROPERTIES COMPILE_DEFINITIONS main=firmware_main)
@@ -48,7 +48,7 @@ set_source_files_properties(${REPO}/Src/main.c PROPERTIES COMPILE_DEFINITIONS ma
 add_library(cjson STATIC ${REPO}/Src/cJSON.c)
 target_include_directories(cjson PUBLIC ${REPO}/Inc)
 
-add_executable(test_cjson test_cjson.cpp)
+add_executable(test_cjson test_cjson.cpp limited_alloc.c)
 target_link_libraries(test_cjson PRIVATE cjson)
 add_executable(test_lcd test_lcd.cpp)
 target_link_libraries(test_lcd PRIVATE firmware_host)

@@ -115,7 +115,7 @@ static void lcd_bus_update(void) {
 
 /* ---- GPIO ---- */
 
-void HAL_GPIO_Init(GPIO_TypeDef *port, GPIO_InitTypeDef *init) {
+void HAL_GPIO_Init(GPIO_TypeDef *port, const GPIO_InitTypeDef *init) {
     if (fake_hal.gpio.init_count < FAKE_MAX_GPIO_INITS) {
         fake_hal.gpio.inits[fake_hal.gpio.init_count].port = port;
         fake_hal.gpio.inits[fake_hal.gpio.init_count].init = *init;
@@ -123,7 +123,7 @@ void HAL_GPIO_Init(GPIO_TypeDef *port, GPIO_InitTypeDef *init) {
     }
 }
 
-void HAL_GPIO_DeInit(GPIO_TypeDef *port, uint32_t pin) { fake_hal.gpio.deinit[port_index(port)] |= pin; }
+void HAL_GPIO_DeInit(const GPIO_TypeDef *port, uint32_t pin) { fake_hal.gpio.deinit[port_index(port)] |= pin; }
 
 void HAL_GPIO_WritePin(GPIO_TypeDef *port, uint16_t pin, GPIO_PinState state) {
     if (state == GPIO_PIN_RESET) {
@@ -159,8 +159,8 @@ HAL_StatusTypeDef HAL_UART_Init(UART_HandleTypeDef *huart) {
 
 /* The HAL's own weak, empty MSP callbacks, which the firmware does not
  * override for the UART (Src/usart.c sets USART1 up itself). */
-__attribute__((weak)) void HAL_UART_MspInit(UART_HandleTypeDef *huart) { (void)huart; }
-__attribute__((weak)) void HAL_UART_MspDeInit(UART_HandleTypeDef *huart) { (void)huart; }
+__attribute__((weak)) void HAL_UART_MspInit(const UART_HandleTypeDef *huart) { (void)huart; }
+__attribute__((weak)) void HAL_UART_MspDeInit(const UART_HandleTypeDef *huart) { (void)huart; }
 
 HAL_StatusTypeDef HAL_UART_DeInit(UART_HandleTypeDef *huart) {
     fake_hal.uart.deinits++;
@@ -168,7 +168,8 @@ HAL_StatusTypeDef HAL_UART_DeInit(UART_HandleTypeDef *huart) {
     return result_of("HAL_UART_DeInit");
 }
 
-HAL_StatusTypeDef HAL_UART_Transmit(UART_HandleTypeDef *huart, uint8_t *data, uint16_t size, uint32_t timeout) {
+HAL_StatusTypeDef HAL_UART_Transmit(const UART_HandleTypeDef *huart, const uint8_t *data, uint16_t size,
+                                    uint32_t timeout) {
     (void)huart;
     (void)timeout;
     fake_hal.uart.transmits++;
@@ -188,7 +189,7 @@ HAL_StatusTypeDef HAL_ADC_Init(ADC_HandleTypeDef *hadc) {
     return result_of("HAL_ADC_Init");
 }
 
-HAL_StatusTypeDef HAL_ADC_ConfigChannel(ADC_HandleTypeDef *hadc, ADC_ChannelConfTypeDef *config) {
+HAL_StatusTypeDef HAL_ADC_ConfigChannel(const ADC_HandleTypeDef *hadc, const ADC_ChannelConfTypeDef *config) {
     (void)hadc;
     fake_hal.periph.adc_channel = *config;
     return result_of("HAL_ADC_ConfigChannel");
@@ -199,7 +200,7 @@ HAL_StatusTypeDef HAL_IWDG_Init(IWDG_HandleTypeDef *hiwdg) {
     return result_of("HAL_IWDG_Init");
 }
 
-HAL_StatusTypeDef HAL_IWDG_Refresh(IWDG_HandleTypeDef *hiwdg) {
+HAL_StatusTypeDef HAL_IWDG_Refresh(const IWDG_HandleTypeDef *hiwdg) {
     (void)hiwdg;
     fake_hal.periph.iwdg_refreshes++;
     return HAL_OK;
@@ -236,19 +237,19 @@ HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd) {
     return result_of("HAL_PCD_DeInit");
 }
 
-HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd) {
+HAL_StatusTypeDef HAL_PCD_Start(const PCD_HandleTypeDef *hpcd) {
     (void)hpcd;
     fake_hal.usb.pcd_starts++;
     return result_of("HAL_PCD_Start");
 }
 
-HAL_StatusTypeDef HAL_PCD_Stop(PCD_HandleTypeDef *hpcd) {
+HAL_StatusTypeDef HAL_PCD_Stop(const PCD_HandleTypeDef *hpcd) {
     (void)hpcd;
     fake_hal.usb.pcd_stops++;
     return result_of("HAL_PCD_Stop");
 }
 
-HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint16_t ep_mps, uint8_t ep_type) {
+HAL_StatusTypeDef HAL_PCD_EP_Open(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint16_t ep_mps, uint8_t ep_type) {
     (void)hpcd;
     (void)ep_type;
     fake_hal.usb.last_ep = ep_addr;
@@ -257,14 +258,14 @@ HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint
     return result_of("HAL_PCD_EP_Open");
 }
 
-HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr) {
+HAL_StatusTypeDef HAL_PCD_EP_Close(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr) {
     (void)hpcd;
     fake_hal.usb.last_ep = ep_addr;
     fake_hal.usb.ep_closes++;
     return result_of("HAL_PCD_EP_Close");
 }
 
-HAL_StatusTypeDef HAL_PCD_EP_Flush(PCD_HandleTypeDef *hpcd, uint8_t ep_addr) {
+HAL_StatusTypeDef HAL_PCD_EP_Flush(const PCD_HandleTypeDef *hpcd, uint8_t ep_addr) {
     (void)hpcd;
     fake_hal.usb.last_ep = ep_addr;
     fake_hal.usb.ep_flushes++;
@@ -289,7 +290,7 @@ HAL_StatusTypeDef HAL_PCD_EP_ClrStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr) 
     return result_of("HAL_PCD_EP_ClrStall");
 }
 
-HAL_StatusTypeDef HAL_PCD_SetAddress(PCD_HandleTypeDef *hpcd, uint8_t address) {
+HAL_StatusTypeDef HAL_PCD_SetAddress(const PCD_HandleTypeDef *hpcd, uint8_t address) {
     (void)hpcd;
     fake_hal.usb.address = address;
     return result_of("HAL_PCD_SetAddress");
@@ -313,12 +314,13 @@ HAL_StatusTypeDef HAL_PCD_EP_Receive(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, u
 
 uint32_t HAL_PCD_EP_GetRxCount(PCD_HandleTypeDef *hpcd, uint8_t ep_addr) { return endpoint(hpcd, ep_addr)->xfer_count; }
 
-void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd) {
+void HAL_PCD_IRQHandler(const PCD_HandleTypeDef *hpcd) {
     (void)hpcd;
     fake_hal.usb.pcd_irqs++;
 }
 
-HAL_StatusTypeDef HAL_PCDEx_PMAConfig(PCD_HandleTypeDef *hpcd, uint16_t ep_addr, uint16_t ep_kind, uint32_t address) {
+HAL_StatusTypeDef HAL_PCDEx_PMAConfig(const PCD_HandleTypeDef *hpcd, uint16_t ep_addr, uint16_t ep_kind,
+                                      uint32_t address) {
     (void)hpcd;
     (void)ep_kind;
     fake_hal.usb.pma[(ep_addr & 0x80U) ? 4U + (ep_addr & 0x3U) : (ep_addr & 0x3U)] = address;
@@ -328,18 +330,18 @@ HAL_StatusTypeDef HAL_PCDEx_PMAConfig(PCD_HandleTypeDef *hpcd, uint16_t ep_addr,
 
 /* ---- RCC ---- */
 
-HAL_StatusTypeDef HAL_RCC_OscConfig(RCC_OscInitTypeDef *osc) {
+HAL_StatusTypeDef HAL_RCC_OscConfig(const RCC_OscInitTypeDef *osc) {
     fake_hal.rcc.osc = *osc;
     return result_of("HAL_RCC_OscConfig");
 }
 
-HAL_StatusTypeDef HAL_RCC_ClockConfig(RCC_ClkInitTypeDef *clk, uint32_t flash_latency) {
+HAL_StatusTypeDef HAL_RCC_ClockConfig(const RCC_ClkInitTypeDef *clk, uint32_t flash_latency) {
     fake_hal.rcc.clk = *clk;
     fake_hal.rcc.flash_latency = flash_latency;
     return result_of("HAL_RCC_ClockConfig");
 }
 
-HAL_StatusTypeDef HAL_RCCEx_PeriphCLKConfig(RCC_PeriphCLKInitTypeDef *periph) {
+HAL_StatusTypeDef HAL_RCCEx_PeriphCLKConfig(const RCC_PeriphCLKInitTypeDef *periph) {
     fake_hal.rcc.periph_clk = *periph;
     return result_of("HAL_RCCEx_PeriphCLKConfig");
 }

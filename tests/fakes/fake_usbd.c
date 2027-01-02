@@ -31,7 +31,7 @@ USBD_StatusTypeDef USBD_Start(USBD_HandleTypeDef *pdev) {
     return USBD_LL_Start(pdev);
 }
 
-void USBD_GetString(uint8_t *desc, uint8_t *unicode, uint16_t *len) {
+void USBD_GetString(const uint8_t *desc, uint8_t *unicode, uint16_t *len) {
     const size_t chars = strlen((const char *)desc);
     uint16_t idx = 0;
     *len = (uint16_t)(chars * 2U + 2U);

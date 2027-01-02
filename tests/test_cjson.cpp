@@ -1,5 +1,6 @@
 // cJSON 1.7.8 (Src/cJSON.c): parsing, printing, building, querying and
 // editing JSON, including malformed input and allocation failure.
+#include <array>
 #include <climits>
 #include <cmath>
 #include <cstdlib>
@@ -8,6 +9,7 @@
 
 #include "cJSON.h"
 #include "check.h"
+#include "limited_alloc.h"
 
 namespace {
 
@@ -42,7 +44,8 @@ void test_parse_values(Checker &expect) {
     expect(compact(" [1, -2.5, 3e2, 0.125, 2E-1] ") == "[1,-2.5,300,0.125,0.2]", "numbers");
     expect(compact("1e400") == "null", "an infinite number prints as null");
     expect(compact(R"("a\"b\\c\/d\b\f\n\r\t")") == R"("a\"b\\c/d\b\f\n\r\t")", "string escapes");
-    expect(compact(R"("\u0041\u00e9\u20ac\ud83d\ude00")") == "\"A\x{c3}\x{a9}\x{e2}\x{82}\x{ac}\x{f0}\x{9f}\x{98}\x{80}\"",
+    expect(compact(R"("\u0041\u00e9\u20ac\ud83d\ude00")") ==
+               "\"A\x{c3}\x{a9}\x{e2}\x{82}\x{ac}\x{f0}\x{9f}\x{98}\x{80}\"",
            "\\u escapes to UTF-8, surrogate pairs included");
     expect(compact("\"\x{01}\"") == R"("\u0001")", "control characters print as \\u escapes");
     expect(compact(R"({"a":{"b":[{},[]]},"c":"d"})") == R"({"a":{"b":[{},[]]},"c":"d"})", "nesting");
@@ -50,10 +53,10 @@ void test_parse_values(Checker &expect) {
 }
 
 void test_parse_errors(Checker &expect) {
-    const char *bad[] = {
-        "",      "nul",     "[1,",       "[1 2]",       "{\"a\" 1}",          "{\"a\":}",         "{1:2}",
-        "\"abc", R"("\x")", R"("\u12")", R"("\ud800")", R"("\ud800\u0041")", R"("\udc00")",      "{\"a\":1,}",
-        "-",     "[",       "{",         "tru",         "[\"a\":1]",          R"({"a":1 "b":2})"};
+    const auto bad = std::to_array<const char *>(
+        {"",      "nul",     "[1,",       "[1 2]",       "{\"a\" 1}",         "{\"a\":}",        "{1:2}",
+         "\"abc", R"("\x")", R"("\u12")", R"("\ud800")", R"("\ud800\u0041")", R"("\udc00")",     "{\"a\":1,}",
+         "-",     "[",       "{",         "tru",         "[\"a\":1]",         R"({"a":1 "b":2})"});
     bool all_rejected = true;
     for (const char *text : bad) {
         const Json parsed(cJSON_Parse(text));
@@ -97,15 +100,14 @@ void test_print(Checker &expect) {
            "formatted printing");
     expect(take(cJSON_PrintBuffered(tree.item, 1, 0)) == R"({"name":"x","list":[1,2],"empty":{},"none":[]})",
            "buffered printing grows its buffer");
-    expect(take(cJSON_PrintBuffered(tree.item, 0, 1)).find("\"list\":\t[1, 2]") != std::string::npos,
-           "buffered formatted printing");
+    expect(take(cJSON_PrintBuffered(tree.item, 0, 1)).contains("\"list\":\t[1, 2]"), "buffered formatted printing");
     expect(take(cJSON_PrintBuffered(tree.item, -1, 0)) == "<null>", "a negative buffer size is refused");
 
-    char buffer[128];
-    expect(cJSON_PrintPreallocated(tree.item, buffer, sizeof buffer, 0) == 1 &&
-               std::string(buffer) == R"({"name":"x","list":[1,2],"empty":{},"none":[]})",
+    std::array<char, 128> buffer{};
+    expect(cJSON_PrintPreallocated(tree.item, buffer.data(), static_cast<int>(buffer.size()), 0) == 1 &&
+               std::string(buffer.data()) == R"({"name":"x","list":[1,2],"empty":{},"none":[]})",
            "printing into a caller's buffer");
-    expect(cJSON_PrintPreallocated(tree.item, buffer, 8, 0) == 0, "a buffer too small fails");
+    expect(cJSON_PrintPreallocated(tree.item, buffer.data(), 8, 0) == 0, "a buffer too small fails");
     expect(cJSON_PrintPreallocated(tree.item, nullptr, 8, 0) == 0, "no buffer fails");
     expect(take(cJSON_Print(nullptr)) == "<null>", "printing nothing gives nothing");
 
@@ -137,18 +139,18 @@ void test_build(Checker &expect) {
            "every kind of value can be added");
     expect(cJSON_AddNumberToObject(nullptr, "x", 1) == nullptr, "adding to nothing fails");
 
-    const int ints[] = {1, 2, 3};
-    const float floats[] = {0.5F, 1.5F};
-    const double doubles[] = {0.25, -2.0};
-    const char *strings[] = {"a", "b"};
+    const std::array ints{1, 2, 3};
+    const std::array floats{0.5F, 1.5F};
+    const std::array doubles{0.25, -2.0};
+    std::array<const char *, 2> strings{"a", "b"};
     const Json arrays(cJSON_CreateArray());
-    cJSON_AddItemToArray(arrays.item, cJSON_CreateIntArray(ints, 3));
-    cJSON_AddItemToArray(arrays.item, cJSON_CreateFloatArray(floats, 2));
-    cJSON_AddItemToArray(arrays.item, cJSON_CreateDoubleArray(doubles, 2));
-    cJSON_AddItemToArray(arrays.item, cJSON_CreateStringArray(strings, 2));
+    cJSON_AddItemToArray(arrays.item, cJSON_CreateIntArray(ints.data(), static_cast<int>(ints.size())));
+    cJSON_AddItemToArray(arrays.item, cJSON_CreateFloatArray(floats.data(), static_cast<int>(floats.size())));
+    cJSON_AddItemToArray(arrays.item, cJSON_CreateDoubleArray(doubles.data(), static_cast<int>(doubles.size())));
+    cJSON_AddItemToArray(arrays.item, cJSON_CreateStringArray(strings.data(), static_cast<int>(strings.size())));
     expect(take(cJSON_PrintUnformatted(arrays.item)) == R"([[1,2,3],[0.5,1.5],[0.25,-2],["a","b"]])",
            "arrays from C arrays");
-    expect(cJSON_CreateIntArray(nullptr, 2) == nullptr && cJSON_CreateStringArray(strings, -1) == nullptr,
+    expect(cJSON_CreateIntArray(nullptr, 2) == nullptr && cJSON_CreateStringArray(strings.data(), -1) == nullptr,
            "invalid C arrays are refused");
 
     cJSON *number = cJSON_CreateNumber(1.0);
@@ -180,7 +182,7 @@ void test_references(Checker &expect) {
 
 void test_query(Checker &expect) {
     const Json tree(cJSON_Parse(R"({"Key":[10,20,30],"text":"hi","num":1.5})"));
-    cJSON *array = cJSON_GetObjectItemCaseSensitive(tree.item, "Key");
+    const cJSON *array = cJSON_GetObjectItemCaseSensitive(tree.item, "Key");
     expect(cJSON_GetArraySize(array) == 3 && cJSON_GetArrayItem(array, 2)->valueint == 30, "array size and items");
     expect(cJSON_GetArrayItem(array, 3) == nullptr && cJSON_GetArrayItem(array, -1) == nullptr, "out of range");
     expect(cJSON_GetObjectItem(tree.item, "key") == array, "object lookup ignores case");
@@ -188,7 +190,7 @@ void test_query(Checker &expect) {
     expect(cJSON_HasObjectItem(tree.item, "text") && !cJSON_HasObjectItem(tree.item, "missing"), "HasObjectItem");
     expect(cJSON_GetStringValue(cJSON_GetObjectItem(tree.item, "text")) == std::string("hi"), "string value");
     expect(cJSON_GetStringValue(cJSON_GetObjectItem(tree.item, "num")) == nullptr, "a number has no string value");
-    cJSON *num = cJSON_GetObjectItem(tree.item, "num");
+    const cJSON *num = cJSON_GetObjectItem(tree.item, "num");
     expect(cJSON_IsNumber(num) && !cJSON_IsString(num) && !cJSON_IsArray(num) && !cJSON_IsObject(num) &&
                !cJSON_IsBool(num) && !cJSON_IsNull(num) && !cJSON_IsRaw(num) && !cJSON_IsInvalid(num) &&
                !cJSON_IsTrue(num) && !cJSON_IsFalse(num),
@@ -241,55 +243,47 @@ void test_duplicate_and_compare(Checker &expect) {
     expect(!cJSON_Compare(original.item, changed.item, 1), "a changed value compares unequal");
     const Json fewer(cJSON_Parse("{\"a\":[1,2]}"));
     expect(!cJSON_Compare(original.item, fewer.item, 1), "a missing member compares unequal");
-    const Json number_a(cJSON_Parse("1")), number_b(cJSON_Parse("2")), text_a(cJSON_Parse("\"1\""));
+    const Json number_a(cJSON_Parse("1"));
+    const Json number_b(cJSON_Parse("2"));
+    const Json text_a(cJSON_Parse("\"1\""));
     expect(!cJSON_Compare(number_a.item, number_b.item, 1) && !cJSON_Compare(number_a.item, text_a.item, 1),
            "different numbers, or different types, are unequal");
     expect(!cJSON_Compare(nullptr, number_a.item, 1), "nothing equals nothing only");
-    const Json raw_a(cJSON_CreateRaw("[1]")), raw_b(cJSON_CreateRaw("[1]"));
+    const Json raw_a(cJSON_CreateRaw("[1]"));
+    const Json raw_b(cJSON_CreateRaw("[1]"));
     expect(cJSON_Compare(raw_a.item, raw_b.item, 1), "raw values compare by text");
 }
 
 void test_minify(Checker &expect) {
-    char text[] = "{ \"a\" : [ 1, 2 ], // comment\n \"b\" : \"x y\" /* block */ }\r\n";
-    cJSON_Minify(text);
-    expect(std::string(text) == R"({"a":[1,2],"b":"x y"})", "minify drops white space and comments");
-    char escaped[] = R"(["a\" b"])";
-    cJSON_Minify(escaped);
-    expect(std::string(escaped) == R"(["a\" b"])", "but keeps escaped quotes inside strings");
+    // cJSON_Minify works in place and ends the shorter text with a NUL.
+    std::string text = "{ \"a\" : [ 1, 2 ], // comment\n \"b\" : \"x y\" /* block */ }\r\n";
+    cJSON_Minify(text.data());
+    expect(std::string(text.c_str()) == R"({"a":[1,2],"b":"x y"})", "minify drops white space and comments");
+    std::string escaped = R"(["a\" b"])";
+    cJSON_Minify(escaped.data());
+    expect(std::string(escaped.c_str()) == R"(["a\" b"])", "but keeps escaped quotes inside strings");
 }
 
-// ---- allocation failure ----
-int allocations_left = -1;
-void *limited_malloc(std::size_t size) {
-    if (allocations_left == 0) {
-        return nullptr;
-    }
-    if (allocations_left > 0) {
-        allocations_left--;
-    }
-    return std::malloc(size);
-}
-void limited_free(void *pointer) { std::free(pointer); }
-
+// ---- allocation failure (the allocator is limited_alloc.c) ----
 void test_allocation_failure(Checker &expect) {
-    cJSON_Hooks hooks{limited_malloc, limited_free};
+    cJSON_Hooks hooks{&limited_malloc, &limited_free};
     cJSON_InitHooks(&hooks);
     const char *text = R"({"a":[1,"two",{"three":3}],"b":"text"})";
     bool all_handled = true;
     for (int budget = 0; budget < 12; budget++) {
-        allocations_left = budget;
+        limited_alloc_set_budget(budget);
         cJSON *tree = cJSON_Parse(text);
-        allocations_left = budget;
+        limited_alloc_set_budget(budget);
         char *printed = tree == nullptr ? nullptr : cJSON_PrintBuffered(tree, 1, 0);
-        allocations_left = budget;
+        limited_alloc_set_budget(budget);
         cJSON *copy = tree == nullptr ? nullptr : cJSON_Duplicate(tree, 1);
-        allocations_left = -1;
+        limited_alloc_set_budget(-1);
         all_handled = all_handled && (tree == nullptr || budget > 0);
         cJSON_free(printed);
         cJSON_Delete(copy);
         cJSON_Delete(tree);
     }
-    allocations_left = -1;
+    limited_alloc_set_budget(-1);
     expect(all_handled, "running out of memory at any point fails cleanly");
     cJSON_InitHooks(nullptr);
     const Json after(cJSON_Parse("[1]"));
