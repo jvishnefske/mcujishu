@@ -1,3 +1,6 @@
+#ifndef ILI9320_H
+#define ILI9320_H
+
 #include "main.h"
 #include "gpio.h"
 typedef uint8_t u8;
@@ -78,5 +81,4 @@ u16  Touch_MeasurementY(void);
 #define Cyan           0x7FFF
 #define Yellow         0xFFE0
 
-
-
+#endif /* ILI9320_H */

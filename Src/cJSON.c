@@ -40,6 +40,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include <float.h>
 #include <stdlib.h>
 #include <limits.h>
 #include <ctype.h>
@@ -470,6 +471,13 @@ static void update_offset(printbuffer * const buffer)
 }
 
 /* Render the number nicely from the given item into a string. */
+/* true when a and b differ by no more than the rounding error of the larger one */
+static cJSON_bool compare_double(double a, double b)
+{
+    double max_val = fabs(a) > fabs(b) ? fabs(a) : fabs(b);
+    return (fabs(a - b) <= max_val * DBL_EPSILON);
+}
+
 static cJSON_bool print_number(const cJSON * const item, printbuffer * const output_buffer)
 {
     unsigned char *output_pointer = NULL;
@@ -496,7 +504,7 @@ static cJSON_bool print_number(const cJSON * const item, printbuffer * const out
         length = snprintf((char*)number_buffer, sizeof number_buffer, "%1.15g", d);
 
         /* Check whether the original double can be recovered */
-        if ((sscanf((char*)number_buffer, "%lg", &test) != 1) || ((double)test != d))
+        if ((sscanf((char*)number_buffer, "%lg", &test) != 1) || !compare_double((double)test, d))
         {
             /* If not, print with 17 decimal places of precision */
             length = snprintf((char*)number_buffer, sizeof number_buffer, "%1.17g", d);

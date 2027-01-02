@@ -120,10 +120,9 @@
 
 /* ########################## Assert Selection ############################## */
 /**
-  * @brief Uncomment the line below to expanse the "assert_param" macro in the 
-  *        HAL drivers code
+  * @brief To expand the "assert_param" macro in the HAL drivers code, define USE_FULL_ASSERT as 1U here
+  *        (or on the compiler command line).
   */
-/* #define USE_FULL_ASSERT    1U */
 
 /* USER CODE BEGIN Private defines */
 #define FALSE 0
