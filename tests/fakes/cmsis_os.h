@@ -59,10 +59,14 @@ typedef struct {
     void (*at_step_limit)(void);
 } fake_rtos_t;
 
-extern fake_rtos_t fake_rtos;
+/* What the fake scheduler has recorded since fake_hal_reset(). */
+fake_rtos_t *fake_rtos_state(void);
 
 #ifdef __cplusplus
 }
+
+/** The fake scheduler's record, for C++ tests. */
+inline fake_rtos_t &fake_rtos() { return *fake_rtos_state(); }
 #endif
 
 #endif

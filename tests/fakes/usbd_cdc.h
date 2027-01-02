@@ -44,7 +44,7 @@ typedef struct {
     volatile uint32_t RxState;
 } USBD_CDC_HandleTypeDef;
 
-extern USBD_ClassTypeDef USBD_CDC;
+extern const USBD_ClassTypeDef USBD_CDC;
 
 uint8_t USBD_CDC_RegisterInterface(USBD_HandleTypeDef *pdev, USBD_CDC_ItfTypeDef *fops);
 uint8_t USBD_CDC_SetTxBuffer(USBD_HandleTypeDef *pdev, uint8_t *pbuff, uint16_t length);
